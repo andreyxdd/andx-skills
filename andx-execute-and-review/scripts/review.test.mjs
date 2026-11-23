@@ -194,6 +194,24 @@ test("a Low near a prior blocker is a note, so the blocker moves to fixed", () =
   assert.deepEqual([v.status, v.fixed.map((f) => f.id), v.deferred.map((f) => f.severity)], ["PASS", ["x-panic"], ["low"]]);
 });
 
+test("prior advisory on a deleted path moves to fixed, not carried advisory", () => {
+  const r = repo();
+  // gone.go was deleted in r.head; advisory about it must not ghost-carry on a later round.
+  const prior = join(tmp(), "prior.json");
+  fs.writeFileSync(prior, JSON.stringify({
+    status: "PASS", round: 1, base_sha: r.base, head_sha: r.head,
+    blockers: [],
+    advisory: [{ id: "gone-auth", status: "confirmed", severity: "medium", location: "gone.go:1", finding: "auth check missing", reviewers: ["bugbot"] }],
+    deferred: [{ id: "gone-nit", status: "confirmed", severity: "low", location: "gone.go:2", finding: "naming", reviewers: ["ponytail"] }],
+    fixed: [], rejected: [],
+  }));
+  const fix = commit(r.dir, { "src/x.go": lines(30, (i) => (i === 10 ? "v := items[1]" : `line ${i}`)) }, "fix");
+  const v = union({ ...r, base: r.head, head: fix }, { "bugbot": "## VERDICT\nstatus: PASS\n" }, ["--round", "2", "--prior", prior]);
+  assert.equal(v.advisory.some((f) => f.id === "gone-auth"), false);
+  assert.equal(v.deferred.some((f) => f.id === "gone-nit"), false);
+  assert.deepEqual(v.fixed.filter((f) => f.id === "gone-auth" || f.id === "gone-nit").map((f) => f.id).sort(), ["gone-auth", "gone-nit"]);
+});
+
 test("collect copies a subagent's final message, as .json when it is a JSON report", () => {
   const root = tmp();
   const subs = join(root, "proj", "agent-transcripts", "parent", "subagents");

@@ -46,7 +46,9 @@ union, in order:
                file, confirms it and keeps the higher severity (refuter-decided ones excepted); an
                unconfirmed prior blocker moves to fixed only when it lists
                reviewers and all of them reported this round, else it stays a blocker;
-               advisory/deferred/fixed/rejected carry over, deduplicated by id
+               advisory/deferred/fixed/rejected carry over, deduplicated by id;
+               a carried advisory/deferred whose location file is gone from HEAD
+               (not in git ls-tree -r H) moves to fixed instead of lingering
   wrong-base   a new finding (spec excepted) whose file is not in git diff --name-only B..H is dropped
   round-scope  round >= 2: a new finding with a line that is not an added line of B..H is dropped
   quoted line  a new High/Critical not confirmed by a refuter needs a \`backtick\` or "> " snippet, or a bare
@@ -176,7 +178,7 @@ function decide(m, d) {
   Object.assign(m, { status: "needs_validation", blockers: ok ? d.blockers ?? [] : ["refuter_unparsed"], ...(ok && d.validation_plan && { validation_plan: d.validation_plan }), reason: d.reason });
 }
 
-export function union({ reports, files, names, expect = [], refuters = [], round = 1, prior }) {
+export function union({ reports, files, names, expect = [], refuters = [], round = 1, prior, headFiles }) {
   const unparsed = expect.filter((r) => !reports.some((x) => x.reviewer === r));
   const reported = new Set();
   const blocking = new Set();
@@ -275,7 +277,20 @@ export function union({ reports, files, names, expect = [], refuters = [], round
 
   const carry = (k) => {
     const ids = new Set(out[k].map((f) => f.id));
-    return [...(prior?.[k] ?? []).filter((f) => !ids.has(f.id)), ...out[k]];
+    const kept = [];
+    for (const f of prior?.[k] ?? []) {
+      if (ids.has(f.id)) continue;
+      // Ghost: prior advisory/deferred on a path deleted from HEAD — mark fixed, do not re-carry.
+      if (headFiles && (k === "advisory" || k === "deferred")) {
+        const { file } = where(String(f.location ?? ""), names);
+        if (file && !headFiles.has(file)) {
+          fixed.push({ ...f, resolution: "fixed" });
+          continue;
+        }
+      }
+      kept.push(f);
+    }
+    return [...kept, ...out[k]];
   };
   return {
     status: out.blockers.length || unparsed.length ? "BLOCK" : "PASS",
@@ -371,7 +386,8 @@ if (import.meta.main) {
     const refuters = o.refuters ? readJson(o.refuters) : [];
     if (!Array.isArray(refuters) || !refuters.every((r) => r && typeof r === "object")) fail(2, "union: --refuters must be a JSON array of objects");
     const names = new Set(diff(repo, base, head, "--name-only", "-z").split("\0").filter(Boolean));
-    const v = union({ reports, files: diffLines(diff(repo, base, head, "-U10")), names, expect, refuters, round, prior });
+    const headFiles = new Set(git(repo, ["ls-tree", "-r", "--name-only", "-z", head]).stdout.split("\0").filter(Boolean));
+    const v = union({ reports, files: diffLines(diff(repo, base, head, "-U10")), names, headFiles, expect, refuters, round, prior });
     const reviewed = prior?.review_head_sha ?? prior?.head_sha ?? head;
     const ref = `refs/andx/reviewed/${o.slug}`;
     if (git(repo, ["rev-parse", "-q", "--verify", ref]).stdout.trim() !== reviewed) {
