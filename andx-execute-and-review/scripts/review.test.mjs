@@ -444,3 +444,15 @@ test("no variants: verdict and artifact keys are unchanged apart from review_hea
   const a = artifact({ ...v, variants: [] }, { plan: "p" });
   assert.deepEqual(Object.keys(a), ["schema_version", "source", "plan", "target_branch", "base_sha", "head_sha", "review_head_sha", "reviewed_at", "verdict", "findings"]);
 });
+
+test("tierOf: light only when every path is light and none is full", async () => {
+  const { tierOf } = await import("./review.mjs");
+  const cfg = { full: ["api/**", "**/*auth*", "**/migrations/**"], light: ["platform/apps/panel/src/**", "**/*.md"] };
+  assert.equal(tierOf(["platform/apps/panel/src/routes/a/Page.tsx", "knowledge/log.md", "README.md"], cfg), "light");
+  assert.equal(tierOf(["platform/apps/panel/src/lib/auth.ts"], cfg), "full");
+  assert.equal(tierOf(["platform/apps/panel/src/x.tsx", "api/admin/x.js"], cfg), "full");
+  assert.equal(tierOf(["db/migrations/1.sql"], { ...cfg, light: ["**"] }), "full");
+  assert.equal(tierOf(["platform/apps/panel/srcx/a.tsx"], cfg), "full");
+  assert.equal(tierOf(["x.md"], null), "full");
+  assert.equal(tierOf([], cfg), "full");
+});

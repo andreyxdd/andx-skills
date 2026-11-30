@@ -15,6 +15,10 @@ const USAGE = `review: package a diff for reviewers, union their reports, write 
   union --base B --head H --reports DIR     verdict JSON on stdout from DIR/andx-review-<S>-<reviewer>.json|.txt
                                             (.json wins when a reviewer has both)
         --slug S --expect r1,r2 [--refuters R.json] [--round N --prior V.json]
+  tier --base B --head H                    TIER=light|full from the repo's .andx/review-tiers.json as of B
+                                            ({"full":[globs],"light":[globs]}; * within a segment, ** across).
+                                            light only when every path of B..H matches a light glob and none a
+                                            full glob; no file, bad JSON or empty range -> full
   artifact --verdict V.json --plan P --out F [--target main] [--source andx-execute-and-review]
                                             v2 REVIEW-ARTIFACT, validated; INVALID prints reasons, exit 1, no file
   collect --agent ID --reviewer R --slug S --reports DIR [--transcripts ROOT]
@@ -345,6 +349,13 @@ export function artifact(v, { plan, target = "main", source = "andx-execute-and-
   };
 }
 
+// Glob to RegExp: ** spans directories, * stays inside one segment.
+const globRe = (g) => new RegExp(`^${g.split("**").map((p) => p.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replaceAll("*", "[^/]*")).join(".*").replaceAll(".*/", "(?:.*/)?")}$`);
+export function tierOf(paths, cfg) {
+  const any = (gs, f) => (Array.isArray(gs) ? gs : []).some((g) => globRe(g).test(f));
+  return paths.length && paths.every((f) => any(cfg?.light, f) && !any(cfg?.full, f)) ? "light" : "full";
+}
+
 if (import.meta.main) {
   const { values: o, positionals: [cmd] } = parseArgs({
     allowPositionals: true,
@@ -358,7 +369,15 @@ if (import.meta.main) {
   const repo = path.resolve(o.repo ?? ".");
   const need = (...ks) => ks.forEach((k) => o[k] ?? fail(2, `${cmd}: --${k} required\n\n${USAGE}`));
 
-  if (cmd === "package") {
+  if (cmd === "tier") {
+    need("base", "head");
+    let cfg = null;
+    try {
+      cfg = JSON.parse(git(repo, ["show", `${o.base}:.andx/review-tiers.json`]).stdout);
+    } catch {}
+    const paths = git(repo, ["diff", "--name-only", "--no-renames", `${o.base}...${o.head}`]).stdout.split("\n").filter(Boolean);
+    console.log(`TIER=${tierOf(paths, cfg)}`);
+  } else if (cmd === "package") {
     need("base", "head", "out");
     const [base, head] = [sha(repo, o.base), sha(repo, o.head)];
     if (git(repo, ["merge-base", "--is-ancestor", base, head]).status !== 0) fail(3, `${o.head} does not descend from ${o.base}`);

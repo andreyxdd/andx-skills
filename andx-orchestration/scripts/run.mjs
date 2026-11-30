@@ -83,6 +83,9 @@ const USAGE = `run: one ledger per run at <primary checkout>/.worktrees/.andx-ru
                              marks every run branch 🤖 in wt list (git config worktrunk.state.<branch>.marker)
   wait <slug> [--minutes N]  the parent is waiting on a background worker or reviewer: the Stop hook stays
                              quiet for N minutes (default 30, max 120) or until the next phase
+  watch <slug> [--minutes N]  worker watchdog (background shell); idle = no process with cwd in a run worktree,
+                             no HEAD or status change for N min (git config andx.watchdogMin, default 20):
+                             STALE <slug> idle= head= dirty=, exit 4; phase change or terminal: ENDED; no worktree: GONE
   landed <slug> <sha>        record the commit that landed on TARGET_BRANCH
   check <slug> <id> --kind K --status C [--evidence E]
                              record one deploy verification check (K: ${CHECK_KINDS.join("|")}; C: ${CHECK_STATUS.join("|")});
@@ -102,7 +105,7 @@ const USAGE = `run: one ledger per run at <primary checkout>/.worktrees/.andx-ru
 
 Required phases: ${Object.entries(REQUIRED).map(([m, p]) => `${m} [${p.join(",")}]`).join(", ")}
 Common: --repo DIR (default cwd; any worktree of the repo). Slug: [a-z0-9-], max 40.
-Exit: 0 ok, 2 usage or no ledger, 5 end refused.`;
+Exit: 0 ok, 2 usage or no ledger, 4 watch: worker idle, 5 end refused.`;
 
 const fail = (code, msg) => {
   console.error(msg);
@@ -146,6 +149,39 @@ export function writeLedger(p, data) {
   }
 }
 
+// Worker activity in the run worktrees: live processes (cwd inside one), HEAD and git status.
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+function liveProcs(dirs) {
+  const r = spawnSync("lsof", ["-nP", "-w", "-d", "cwd", "-Fn"], { encoding: "utf8", maxBuffer: 64 << 20 });
+  return (r.stdout ?? "").split("\n").filter((l) => l[0] === "n" && dirs.some((d) => l.slice(1) === d || l.slice(1).startsWith(d + path.sep))).length;
+}
+function watch(root, file, data, slug, o) {
+  const cfg = Number(git(root, "config", "andx.watchdogMin").stdout?.trim() || 20);
+  const min = Number(o.minutes ?? cfg);
+  const poll = Number(o["poll-ms"] ?? 60000);
+  if (!(min > 0) || !(poll > 0)) fail(2, `--minutes and --poll-ms must be above 0`);
+  const dirs = [data.vars?.WORKTREE_DIR, ...Object.values(data.worktrees ?? {}).map((w) => w?.WORKTREE_DIR)].filter(Boolean);
+  const phase = data.phase;
+  let last = null, since = Date.now();
+  for (;;) {
+    const d = readLedger(file);
+    if (!d || d.terminal || d.phase !== phase) return console.log(`ENDED ${slug}`);
+    const live = dirs.filter((w) => fs.existsSync(w));
+    if (!live.length) return console.log(`GONE ${slug}`);
+    const state = live.map((w) => `${git(w, "rev-parse", "HEAD").stdout}${git(w, "status", "--porcelain").stdout}`).join("\0");
+    if (state !== last || liveProcs(live)) {
+      last = state;
+      since = Date.now();
+    } else if (Date.now() - since >= min * 60000) {
+      const head = git(live[0], "rev-parse", "--short", "HEAD").stdout.trim();
+      const dirty = git(live[0], "status", "--porcelain").stdout.split("\n").filter(Boolean).length;
+      console.log(`STALE ${slug} idle=${Math.round((Date.now() - since) / 60000)}m head=${head} dirty=${dirty}`);
+      process.exit(4);
+    }
+    sleep(poll);
+  }
+}
+
 function main(args) {
   let o, cmd, slug, arg;
   try {
@@ -153,7 +189,7 @@ function main(args) {
       args,
       allowPositionals: true,
       options: Object.fromEntries([
-        ...["repo", "slug", "mode", "plan", "terminal", "merged", "pushed", "mr", "deployed", "kind", "status", "evidence", "minutes"].map((k) => [k, { type: "string" }]),
+        ...["repo", "slug", "mode", "plan", "terminal", "merged", "pushed", "mr", "deployed", "kind", "status", "evidence", "minutes", "poll-ms"].map((k) => [k, { type: "string" }]),
         ["help", { type: "boolean", short: "h" }],
         ["ensure", { type: "boolean" }],
       ]),
@@ -230,6 +266,8 @@ function main(args) {
     data.waiting_until = new Date(Date.now() + min * 60000).toISOString();
     writeLedger(file, data);
     console.log(`WAIT ${slug} until ${data.waiting_until}`);
+  } else if (cmd === "watch") {
+    watch(root, file, data, slug, o);
   } else if (cmd === "landed") {
     if (!/^[0-9a-f]{7,64}$/i.test(arg ?? "")) fail(2, `landed needs a commit sha, got: ${arg ?? ""}`);
     data.landed = arg;

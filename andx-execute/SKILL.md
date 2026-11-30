@@ -13,7 +13,7 @@ Vague acceptance → `/andx-plan`. One falsifiable check per step, fresh output,
 
 ## Definition of done
 
-Handoff **pass**; landed; post-merge Phase 3 green; cleanup quoted; lock released (`--deploy`: by andx-deploy); `run.mjs end --terminal DONE` (`--deploy`: `--deployed PASS`).
+Handoff **pass**; full gate green; landed; post-merge check; cleanup quoted; lock released (`--deploy`: by andx-deploy); `run.mjs end --terminal DONE` (`--deploy`: `--deployed PASS`).
 
 **Umbrella** (`multi_repo: true`): check each child is ready, its repo clean (bar `dirs --ensure`'s line); run each alone, in order, to `DONE` with the user's flags, switching root (HARNESS); stop at a failure.
 
@@ -34,4 +34,4 @@ Orch Step 2 with plan, `REACT_STACK`, `DOCS_ONLY`, OKF block (worker reads [WORK
 
 ## Phase F — Land
 
-Orch Step 4 (ship-queue land; post-merge Phase 3 + doc verifier if docs changed), then ledger phase `F` (every mode). `--deploy`: keep the lock (no deploy go yet → `release --after-deploy`, end `AWAITING_USER`; on go, deploy lock-free if `TARGET_BRANCH` is the landed sha); [/andx-deploy](../andx-deploy/SKILL.md) records `A′`–`D`, releases or halts.
+Orch Step 4 (full gate, ship-queue land; doc verifier if docs changed), then ledger phase `F` (every mode). `--deploy`: keep the lock (no deploy go yet → `release --after-deploy`, end `AWAITING_USER`; on go, deploy lock-free if `TARGET_BRANCH` is the landed sha); [/andx-deploy](../andx-deploy/SKILL.md) records `A′`–`D`, releases or halts.

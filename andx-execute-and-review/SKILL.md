@@ -17,7 +17,7 @@ Second pass before land; no gate → `/andx-execute`. `--deploy` (= `/andx-execu
 
 ```
 A–B Worker Phases 0–4 on EXEC_BRANCH (no merge)
-C   review.mjs package → parallel fresh reviewers → one report file each
+C   review.mjs tier, package → parallel fresh reviewers → one report file each
 D   review.mjs union → verdict.json; BLOCK on any Critical/High or unparsed report
 E   Resume worker ≤3 rounds → re-review the fix delta
 F   PASS → review.mjs artifact → orch Step 4 (ship-queue land) + cleanup
@@ -37,6 +37,8 @@ node ~/.agents/skills/andx-execute-and-review/scripts/review.mjs package --repo 
 ```
 
 Exit 3 (empty or unrelated range) → stop, report.
+
+**Tier:** `review.mjs tier` (`--repo --base --head` as package), once. `TIER=light` → bug review + Spec only; BLOCK → one fix round, bug review only, then the round cap.
 
 **Always:** bug review (HARNESS; slot `bugbot`), Security (`andx-security-reviewer`), Ponytail (ponytail-review), Spec (`andx-spec-reviewer`) per SKILL-MAP + HARNESS. `DOCS_ONLY`: bug review + Spec only. **Conditional:** Audit, React, A11y, UX/API per SKILL-MAP triggers. Load [workspace rules](../andx-orchestration/WORKSPACE-RULES.md) first; violated gates go into the prompt as blockers.
 

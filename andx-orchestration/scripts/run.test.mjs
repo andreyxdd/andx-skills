@@ -281,3 +281,19 @@ test("landed records the sha; show prints the ledger", () => {
   assert.deepEqual(JSON.parse(ok("show", "feat")), ledger("feat"));
   assert.equal(run(["show", "nope"]).status, 2);
 });
+
+test("watch: STALE when the worktree is idle, ENDED on a phase change, GONE without worktrees", () => {
+  git("commit", "-q", "--allow-empty", "-m", "base");
+  const v = vars(ok("start", "--slug", "w", "--mode", "execute"));
+  spawnSync("git", ["worktree", "add", "-q", "-b", v.EXEC_BRANCH, v.WORKTREE_DIR], { cwd: repo });
+  const r = run(["watch", "w", "--minutes", "0.005", "--poll-ms", "100"]);
+  assert.equal(r.status, 4, r.stdout + r.stderr);
+  assert.match(r.stdout, /^STALE w idle=0m head=[0-9a-f]+ dirty=0/);
+
+  const bg = spawnSync("sh", ["-c", `"${process.execPath}" "${SCRIPT}" watch w --minutes 5 --poll-ms 100 --repo "${repo}" & sleep 0.5; "${process.execPath}" "${SCRIPT}" phase w A --repo "${repo}" >/dev/null; wait`], { encoding: "utf8" });
+  assert.match(bg.stdout, /ENDED w/);
+
+  ok("phase", "w", "B");
+  fs.rmSync(v.WORKTREE_DIR, { recursive: true, force: true });
+  assert.match(ok("watch", "w", "--poll-ms", "100"), /GONE w/);
+});
