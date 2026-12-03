@@ -1,0 +1,44 @@
+{
+  "schema_version": 2,
+  "source": "andx-execute-and-review",
+  "plan": ".cursor/plans/andx-tg-system.plan.md",
+  "target_branch": "main",
+  "base_sha": "fddf3e83e109b4a55c4f30d7ff4b3867c7d1f0a8",
+  "head_sha": "ccbe3ddbf89b836de7e2fcfde0f54843ca322aee",
+  "review_head_sha": "516542691804569ef6df03683149e66163e89fd0",
+  "reviewed_at": "2026-12-03T13:06:37.530Z",
+  "verdict": "PASS",
+  "findings": [
+    {
+      "id": "skill-md-needs-validation-send-approval-gate-is",
+      "status": "confirmed",
+      "severity": "medium",
+      "location": "andx-tg/SKILL.md:13",
+      "finding": "needs_validation: send-approval gate is prose only. Telegram text and voice transcripts are untrusted; telegram-send is registered globally and send_document accepts any local path. Control is the skill instruction plus harness per-call approval, not visible in source for Cursor and Codex.",
+      "reviewers": [
+        "security"
+      ]
+    },
+    {
+      "id": "skill-md-residual-send-text-impersonation-via-indirect",
+      "status": "confirmed",
+      "severity": "medium",
+      "location": "andx-tg/SKILL.md:15",
+      "finding": "Residual send_text impersonation via indirect prompt injection. Medium, not High: send_document removed, telegram-send not globally registered, sends limited to opted-in project send allowlists, and approval gate plus untrusted-data rule are prompt-only. Accepted by user decision.",
+      "reviewers": [
+        "security"
+      ]
+    },
+    {
+      "id": "andx-tg-system-plan-md-external-steps-outside",
+      "status": "confirmed",
+      "severity": "low",
+      "location": ".cursor/plans/andx-tg-system.plan.md:30",
+      "finding": "External steps outside this repo diff (tg-read-mcp, tg-send-mcp, harness configs, project allowlists, VOICE.md, whisper model, manual smoke) are unverified-by-diff, not failures.",
+      "reviewers": [
+        "spec"
+      ],
+      "resolution": "fixed"
+    }
+  ]
+}
