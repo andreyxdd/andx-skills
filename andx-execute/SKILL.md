@@ -5,11 +5,11 @@ effort: medium
 ---
 # Andx Execute
 
-Approved plan → verified code on `TARGET_BRANCH`: parent per [/andx-orchestration](../andx-orchestration/SKILL.md), worker in the worktree. `--deploy` (alias `/andx-execute-and-deploy`) adds push + deploy, only if the user typed either, never from plan text.
+Approved plan, or a plain user prompt → verified code on `TARGET_BRANCH`: parent per [/andx-orchestration](../andx-orchestration/SKILL.md), worker in the worktree. `--deploy` (alias `/andx-execute-and-deploy`) adds push + deploy, only if the user typed either, never from plan text.
 
 Routing: [SKILL-MAP.md](../andx-orchestration/SKILL-MAP.md)
 
-Vague acceptance → `/andx-plan`. One falsifiable check per step, fresh output, minimum that passes, tracer bullets first.
+Vague acceptance in a plan → `/andx-plan`. No plan → the prompt is the spec (Preflight 1). One falsifiable check per step, fresh output, minimum that passes, tracer bullets first.
 
 ## Definition of done
 
@@ -19,12 +19,12 @@ Handoff **pass**; full gate green; landed; post-merge check; cleanup quoted; loc
 
 ## Preflight (read-only)
 
-1. Anchor plan: `$PLANS_DIR/*.plan.md` (`run.mjs dirs`) with `andx_ready: true`; missing `depends`/`touch`/`verification` → `/andx-plan`.
-2. Parse steps per [PARSE.md](../andx-plan/PARSE.md). **`DOCS_ONLY`** when `workstream: docs` or every step `kind: docs`.
-3. Load `knowledge_refs` / `design_refs` / `pipeline/<stage>/CONTEXT.md` into the worker prompt.
+1. Anchor plan: `$PLANS_DIR/*.plan.md` (`run.mjs dirs`) with `andx_ready: true`; missing `depends`/`touch`/`verification` → `/andx-plan`. **No plan** (none named, none ready, or the user only gave a prompt): skip plan steps 2 and 3, `SLUG` = `unnamed` (or `debug`/`hotfix` from the prompt), no `--plan` to `run.mjs start`, no `--touch` to `ship-queue` (overlap check is advisory). The user's prompt becomes the goal; the parent writes its steps as a numbered list in the worker prompt, each with one falsifiable check, and states any ambiguity before spawn instead of guessing.
+2. Parse steps per [PARSE.md](../andx-plan/PARSE.md) (plan only). **`DOCS_ONLY`** when `workstream: docs` or every step `kind: docs`; prompt-only: docs when the prompt asks only for docs.
+3. Load `knowledge_refs` / `design_refs` / `pipeline/<stage>/CONTEXT.md` into the worker prompt (plan only; prompt-only: load the repo's AGENTS.md / CLAUDE.md).
 4. Toolchain (test/lint/build/e2e/doc verifier) → verification table per plan `verification` / CI.
 5. **`REACT_STACK`:** true (unless `stack: none` or docs) when stack ∈ {react,react-next,next}, package.json has react/next, or touch matches `.tsx|.jsx|app|pages|components|src/`. Flag impeccable / react-best-practices (SKILL-MAP).
-6. Orch Step 1: `node "$S/run.mjs" start --slug "$SLUG" --mode execute --plan "$PLAN"` (`--deploy`: `deploy`); `EXECUTION_LOCATION=local` → no cloud agents. `--deploy`: before `start`, name what the deploy ships beyond this plan and get any in-chat deploy go the workspace rules want (HARNESS).
+6. Orch Step 1: `node "$S/run.mjs" start --slug "$SLUG" --mode execute [--plan "$PLAN"]` (`--plan` only with a plan; `--deploy`: `deploy`); `EXECUTION_LOCATION=local` → no cloud agents. `--deploy`: before `start`, name what the deploy ships beyond this plan and get any in-chat deploy go the workspace rules want (HARNESS).
 
 ## Phase A — Execute
 

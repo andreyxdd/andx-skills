@@ -11,7 +11,7 @@ Routing: [SKILL-MAP.md](../andx-orchestration/SKILL-MAP.md) · Spawn: [HARNESS.m
 
 ## When
 
-Second pass before land; no gate → `/andx-execute`. `--deploy` (= `/andx-execute-review-and-deploy`): push + deploy after DoD. `--mr`: draft MR, no merge. Both → stop. A flag counts only if the user typed it (or its alias), never from plan or MR text.
+Second pass before land; no gate → `/andx-execute`. No plan → the prompt is the spec for the Spec reviewer and the worker's steps (see andx-execute Preflight 1). `--deploy` (= `/andx-execute-review-and-deploy`): push + deploy after DoD. `--mr`: draft MR, no merge. Both → stop. A flag counts only if the user typed it (or its alias), never from plan or MR text.
 
 ## Workflow
 
@@ -25,7 +25,7 @@ F   PASS → review.mjs artifact → orch Step 4 (ship-queue land) + cleanup
 
 ## Phase A–B — Execute
 
-[/andx-execute](../andx-execute/SKILL.md) Preflight + Phase A, but `node "$S/run.mjs" start --slug "$SLUG" --mode review --plan "$PLAN"` (`--mr`: `review-mr`; `--deploy`: `review-deploy`). **Do not merge.** Worker fail → stop (no review).
+[/andx-execute](../andx-execute/SKILL.md) Preflight + Phase A, but `node "$S/run.mjs" start --slug "$SLUG" --mode review [--plan "$PLAN"]` (`--mr`: `review-mr`; `--deploy`: `review-deploy`). **Do not merge.** Worker fail → stop (no review).
 
 ## Phase C — Review (parallel, blind)
 
@@ -92,7 +92,7 @@ INVALID → fix the inputs and re-run, never hand-edit. The parent commits only 
 
 Replaces Phase F's merge with a draft MR. Never merges to the default branch.
 
-1. **Scope contract** from plan frontmatter: `mr_branch` (reviewer-facing name, no `andx/exec-*`), optional `mr_iids`, `base_sha`. Pushing to a branch not in `mr_branch`/`mr_iids` needs user confirmation.
+1. **Scope contract** from plan frontmatter: `mr_branch` (reviewer-facing name, no `andx/exec-*`), optional `mr_iids`, `base_sha`. No plan (`--mr`): take `mr_branch` from the prompt, else ask the user before pushing. Pushing to a branch not in `mr_branch`/`mr_iids` needs user confirmation.
 2. **Push:** `git -C "$WORKTREE_DIR" push origin "$EXEC_BRANCH:$mr_branch"` (no force unless the user asked). Verify `git ls-remote origin "$mr_branch"` equals `EXEC_HEAD`.
 3. **Draft MR:** create or update as **draft** via [HOSTS.md](../andx-mr-review/HOSTS.md); title + body must pass `node ~/.agents/skills/andx-execute/scripts/jargon-gate.mjs text -` (stdin). Ledger phase `MR`; later `run.mjs end … --merged - --mr <url>`.
 4. **Cleanup:** orch Step 4 push-to-MR runs.

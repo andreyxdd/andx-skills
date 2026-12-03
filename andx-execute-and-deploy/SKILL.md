@@ -6,4 +6,4 @@ effort: medium
 ---
 # Andx Execute and Deploy
 
-Alias of `/andx-execute --deploy`: follow [/andx-execute](../andx-execute/SKILL.md) with `--deploy` on the given plan; it reads [/andx-deploy](../andx-deploy/SKILL.md) after landing.
+Alias of `/andx-execute --deploy`: follow [/andx-execute](../andx-execute/SKILL.md) with `--deploy` on the given plan or, with no plan, on the user's prompt; it reads [/andx-deploy](../andx-deploy/SKILL.md) after landing.

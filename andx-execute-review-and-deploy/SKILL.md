@@ -6,4 +6,4 @@ effort: medium
 ---
 # Andx Execute, Review, and Deploy
 
-Alias of `/andx-execute-and-review --deploy`: follow [/andx-execute-and-review](../andx-execute-and-review/SKILL.md) with `--deploy` on the given plan; it reads [/andx-deploy](../andx-deploy/SKILL.md) after landing. First CI/CD → `/andx-deploy-init` (no deploy).
+Alias of `/andx-execute-and-review --deploy`: follow [/andx-execute-and-review](../andx-execute-and-review/SKILL.md) with `--deploy` on the given plan or, with no plan, on the user's prompt; it reads [/andx-deploy](../andx-deploy/SKILL.md) after landing. First CI/CD → `/andx-deploy-init` (no deploy).
