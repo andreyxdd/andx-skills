@@ -16,7 +16,7 @@ Set up per-project Telegram chat allowlists (`.telegram-chats`, opt-in `.telegra
 
 ## Steps
 
-1. **Resolve primary project root**: in a git repo, resolve `<root>` as the parent of `git rev-parse --git-common-dir` (the primary checkout toplevel, never a `.worktrees/` path; refuse to write inside `.worktrees/`). Outside git, use the workspace root. If `<root>/.telegram-chats` exists, read and show current entries.
+1. **Resolve primary project root**: in a git repo, resolve `<root>` as the parent of `git rev-parse --path-format=absolute --git-common-dir` (the primary checkout toplevel, never a `.worktrees/` path; refuse to write inside `.worktrees/`). Outside git, use the workspace root. If `<root>/.telegram-chats` exists, read and show current entries.
 2. **Discover chats**: locate the `tg-read-mcp` `server.py` path from the installed `telegram-read` MCP config (or ask the user once if not found); never assume a machine-specific path. Run:
    ```bash
    uv run --locked --script "<tg-read-server.py>" groups --dm --json --query "<query>"
