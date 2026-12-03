@@ -107,6 +107,13 @@ On **PASS**, write [REVIEW-ARTIFACT](../andx-mr-review/FINDINGS-SCHEMA.md) to `$
 | execute(-and-review) `--deploy` | Push + deploy; aliases execute-and-deploy, execute-review-and-deploy |
 | `github-workflows` | Deploy method unclear |
 
+## Telegram
+
+| Skill | Trigger |
+|-------|---------|
+| `andx-tg-init` | First-time project `.telegram-chats` (and opt-in `.telegram-send-chats`) setup |
+| `andx-tg` | Triage recent allowlisted Telegram messages, draft replies, hand off fixes to `/andx-debug-and-fix` or `/andx-execute` |
+
 ## Out of scope
 
 `short`, `btw`, `caveman-*`, `dlc-meeting-summary` — not routed through andx.

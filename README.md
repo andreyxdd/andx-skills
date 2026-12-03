@@ -19,6 +19,8 @@ Canonical **andx** agent skills for any coding-agent harness. Full support (skil
 | `andx-deploy-init` | First-time CI/CD grill, checklist, review-gated plan |
 | `andx-mr-review` | Remote MR review + comment posting |
 | `andx-mr-babysit` | Remote MR/PR merge-ready loop (conflicts/comments/CI) |
+| `andx-tg` | Triage recent Telegram messages in project allowlist, draft replies, hand off fixes |
+| `andx-tg-init` | Set up per-project `.telegram-chats` (and opt-in `.telegram-send-chats`) allowlist |
 | `andx-orchestration` | Shared parent/worktree protocol + SKILL-MAP + HARNESS |
 
 ## Single sources of truth

@@ -35,6 +35,8 @@ const SKILLS = [
   "andx-security-review",
   "andx-listen-start",
   "andx-listen-end",
+  "andx-tg",
+  "andx-tg-init",
 ];
 const RETIRED = ["andx-pr-review"];
 const SKILL_HOMES = [".agents", ".claude"];

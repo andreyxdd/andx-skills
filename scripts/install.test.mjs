@@ -12,7 +12,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(here, "..");
 const SKILLS = `andx-init andx-plan andx-schedule andx-execute andx-orchestration andx-debug-and-fix andx-scheme andx-deploy
   andx-deploy-init andx-execute-and-deploy andx-execute-and-review andx-execute-review-and-deploy andx-mr-review
-  andx-mr-babysit andx-mr-create andx-security-review andx-listen-start andx-listen-end`.split(/\s+/);
+  andx-mr-babysit andx-mr-create andx-security-review andx-listen-start andx-listen-end andx-tg andx-tg-init`.split(/\s+/);
 const tmp = (p) => fs.mkdtempSync(join(tmpdir(), p));
 const real = (p) => fs.realpathSync(p);
 const LINKED_AGENTS = fs.readdirSync(join(ROOT, "agents")).filter((a) => a !== "andx-spec-reviewer.md");
