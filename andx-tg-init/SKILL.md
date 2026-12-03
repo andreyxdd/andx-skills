@@ -6,7 +6,7 @@ disable-model-invocation: true
 
 # /andx-tg-init
 
-Set up per-project Telegram chat allowlists (`.telegram-chats`, opt-in `.telegram-send-chats`) for the current project root.
+Set up per-project Telegram chat allowlists (`.telegram-chats`, opt-in `.telegram-send-chats`) for the primary project root.
 
 ## Rules
 
@@ -16,10 +16,10 @@ Set up per-project Telegram chat allowlists (`.telegram-chats`, opt-in `.telegra
 
 ## Steps
 
-1. **Resolve project root**: use the current workspace root `<root>`. If `<root>/.telegram-chats` already exists, read it and show current entries.
-2. **Discover chats**: run:
+1. **Resolve primary project root**: in a git repo, resolve `<root>` as the parent of `git rev-parse --git-common-dir` (the primary checkout toplevel, never a `.worktrees/` path; refuse to write inside `.worktrees/`). Outside git, use the workspace root. If `<root>/.telegram-chats` exists, read and show current entries.
+2. **Discover chats**: locate the `tg-read-mcp` `server.py` path from the installed `telegram-read` MCP config (or ask the user once if not found); never assume a machine-specific path. Run:
    ```bash
-   uv run --locked --script ~/Dev/tools/tg-read-mcp/server.py groups --dm --json --query "<query>"
+   uv run --locked --script "<tg-read-server.py>" groups --dm --json --query "<query>"
    ```
    (Omit `--query` if the user gave no filter.)
 3. **Ask user (HARNESS)**:
@@ -28,8 +28,8 @@ Set up per-project Telegram chat allowlists (`.telegram-chats`, opt-in `.telegra
 4. **Ensure global gitignore**:
    - Check `git config --global core.excludesFile`. If unset, set it to `~/.gitignore_global`.
    - Ensure `.telegram-chats` and `.telegram-send-chats` are listed in that excludes file.
-   - Verify with `git -C "<root>" check-ignore -v .telegram-chats` (when `<root>` is a git repo).
-5. **Write allowlist(s)**:
+   - Verify in `<root>` (when a git repo): `git -C "<root>" check-ignore -v .telegram-chats`, and `git -C "<root>" check-ignore -v .telegram-send-chats` when opted in.
+5. **Write allowlist(s)** in `<root>` (never inside `.worktrees/`):
    - Write `<root>/.telegram-chats` with one numeric chat id per line and `# <title>` comment.
    - Only if the user opted in, write `<root>/.telegram-send-chats` with the approved send chat ids.
 6. **Verify via MCP**:
