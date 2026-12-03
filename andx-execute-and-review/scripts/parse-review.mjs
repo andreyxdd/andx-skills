@@ -109,7 +109,17 @@ export function parse(text, reviewer) {
   const findings = [...text.matchAll(/^\s*-\s*\[(CRITICAL|HIGH|MEDIUM|LOW|NEEDS_VALIDATION)\]\s*(\S+)\s*[—-]\s*(.+)((?:\n[ \t]*>.*)*)/gim)].map(
     ([, sev, loc, msg, ev]) => withEvidence({ reviewer, severity: sev.toLowerCase(), location: loc, finding: msg.trim() }, ev.trim()));
   // 3) Severity table rows: | HIGH | `file:line` | finding |
+  // Skip summary/count tables (| Critical | 0 | — |) — they match the same shape and
+  // otherwise invent Critical/High findings with location "0" (DragonTransfer R3, 2026-11).
+  const rowOk = (loc, finding) => {
+    const l = loc.trim();
+    const f = finding.trim();
+    if (/^[—–\-]*$/.test(f)) return false;
+    if (/^\d+$/.test(l) && (/^\d+$/.test(f) || /^[—–\-]*$/.test(f) || f.length < 8)) return false;
+    return /[./:]/.test(l) || /\.[a-z]{1,10}\b/i.test(l);
+  };
   const rows = [...unquoted.matchAll(/^\|\s*\**(CRITICAL|HIGH|MEDIUM|LOW)\**\s*\|\s*`?([^|`]+?)`?\s*\|\s*(.+?)\s*\|\s*$/gim)]
+    .filter(([, , l, f]) => rowOk(l, f))
     .map(([, s, l, f]) => ({ reviewer, severity: s.toLowerCase(), location: l.trim(), finding: f }));
   if (verdicts.length === 1) {
     const all = [...findings, ...rows];

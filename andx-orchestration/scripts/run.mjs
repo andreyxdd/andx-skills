@@ -81,8 +81,8 @@ const USAGE = `run: one ledger per run at <primary checkout>/.worktrees/.andx-ru
                              execution_location ${POLICY.execution_location.join("|")}; first value is the default)
   phase <slug> <id>          set the current phase and add it to the recorded phases (' is read as ′);
                              marks every run branch 🤖 in wt list (git config worktrunk.state.<branch>.marker)
-  wait <slug> [--minutes N]  the parent is waiting on a background worker or reviewer: the Stop hook stays
-                             quiet for N minutes (default 30, max 120) or until the next phase
+  wait <slug> [--minutes N]  arm Stop-hook quiet until N minutes (default 30, max 120) or the next phase;
+                             returns immediately (does not sleep). Use only before a background spawn
   watch <slug> [--minutes N]  worker watchdog (background shell); idle = no process with cwd in a run worktree,
                              no HEAD or status change for N min (git config andx.watchdogMin, default 20):
                              STALE <slug> idle= head= dirty=, exit 4; phase change or terminal: ENDED; no worktree: GONE

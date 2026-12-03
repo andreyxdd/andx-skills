@@ -82,11 +82,14 @@ On PASS, before merge:
 
 ```bash
 eval "$(node "$S/run.mjs" dirs --ensure --repo "$WORKTREE_DIR")"
+# Write inside WORKTREE_DIR so land can ff-merge (primary-only --out leaves an untracked
+# $REVIEWS_DIR/$SLUG.json that blocks merge — DragonTransfer 2026-11).
+mkdir -p "$WORKTREE_DIR/.cursor/reviews"
 node ~/.agents/skills/andx-execute-and-review/scripts/review.mjs artifact --verdict "$RUN_DIR/verdict.json" --plan "<repo-relative plan>" \
-  --target "$TARGET_BRANCH" --out "$REVIEWS_DIR/$SLUG.json"
+  --target "$TARGET_BRANCH" --out "$WORKTREE_DIR/.cursor/reviews/$SLUG.json"
 ```
 
-INVALID → fix the inputs and re-run, never hand-edit. The parent commits only that file on `EXEC_BRANCH`: `chore(review): add REVIEW-ARTIFACT for <plan-slug>`. Then andx-execute Phase F: orch Step 4 (ship-queue land), ledger `F`, `--deploy` path.
+INVALID → fix the inputs and re-run, never hand-edit. The parent commits only that file on `EXEC_BRANCH` (from `$WORKTREE_DIR`): `chore(review): add REVIEW-ARTIFACT for <plan-slug>`. Then andx-execute Phase F: orch Step 4 (ship-queue land), ledger `F`, `--deploy` path.
 
 ## MR mode (`--mr`)
 

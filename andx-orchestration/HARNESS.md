@@ -9,6 +9,7 @@ Skills name a capability with "(HARNESS)"; this maps it to tools. Never invent t
 | **Read-only** agent | `readonly: true` | `disallowedTools` | `spawn.mjs --cli codex --readonly` (agents inherit the sandbox) | `disallowedTools` | `spawn.mjs --readonly` |
 | **Resume** agent | `resume=<id>` | `SendMessage` | same thread | same agent | new `spawn.mjs`, prior handoff in the prompt |
 | **Long wait** (CI, deploy, queue) | Shell `block_until_ms: 0`, then `AwaitShell` | `Monitor` or background Bash | background exec, poll | background task | background shell, poll |
+| **Stop-hook quiet** (`run.mjs wait`) | Arms `waiting_until` and **returns immediately** (does not sleep). Use before a *background* spawn only. Never treat it as a sleep, and never pair it with a home-directory `find`. | same | same | same | same |
 | **Ask user** | `AskQuestion` | `AskUserQuestion` | `request_user_input`, else numbered options | numbered options | its question tool, else numbered options |
 | **Switch workspace root** | `move_agent_to_root` | restart in the repo | restart in the repo | restart in the repo | restart in the repo |
 | **Bug review** (slot `bugbot`) | `Task(subagent_type="bugbot")` per `~/.cursor/skills-cursor/review-bugbot/SKILL.md` | `/code-review` (GitLab `--comment` ≥ 2.1.257) | `andx-bug-reviewer`, read-only as above | `andx-bug-reviewer` | `spawn.mjs --agent andx-bug-reviewer --readonly` |

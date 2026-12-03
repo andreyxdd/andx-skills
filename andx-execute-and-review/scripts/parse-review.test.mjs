@@ -116,6 +116,29 @@ test("a PASS verdict does not hide table or bullet findings", () => {
   assert.deepEqual(both.findings.map((f) => f.location).sort(), ["a.js:1", "b.js:2"]);
 });
 
+test("bugbot severity-count summary table is not findings", () => {
+  const text = `## Prior blocker cleared.
+
+| Severity | Finding | Notes |
+|----------|---------|--------|
+| **Low** | \`DtPayoutScopeFromTxn\` uses !empty | parity |
+
+## Severity table
+
+| Severity | Count | Item |
+|----------|-------|------|
+| Critical | 0 | — |
+| High | 0 | — |
+| Medium | 0 | — |
+| Low | 2 | maxdecimal parity |
+
+Bugbot found no bugs if you threshold at Medium+.
+`;
+  const r = parse("bugbot", null, text);
+  assert.equal(r.status, "PASS", JSON.stringify(r));
+  assert.equal(r.findings.length, 0);
+});
+
 test("status wrapped in backticks or underscores still counts", () => {
   assert.equal(parse("spec", null, "## VERDICT\nstatus: `BLOCK`\nblockers:\n  - [MEDIUM] a.js:1 — x\n").status, "BLOCK");
   assert.equal(parse("spec", null, "## VERDICT\nstatus: _PASS_\n").status, "PASS");
