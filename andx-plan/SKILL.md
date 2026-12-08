@@ -55,6 +55,12 @@ Same **rounds** as Phase 1. Per step: id, title, `kind`, `depends`, `touch`, `se
 
 Present full step list; **user approves before Phase 3**.
 
+## Repo pipelines
+
+Group steps by repo. Inside one repo, steps stay in dependency order. Across repos, steps that do not depend on each other are parallel. Waves already run those independent steps together (EXEC-MATRIX in [SKILL-MAP](../andx-orchestration/SKILL-MAP.md)); do not add a second scheduler.
+
+The ship tail is per repo, not once at the end of the plan. A repo whose own steps are verified may push, build, and deploy while another repo is still being coded or reviewed. Do not wait for the slowest repo. Deploy uses that repo's product CI bridge (`build:image`, then the named stand's deploy job). Do not hand-edit gitops pins, deploy a repo before its own verification, or deploy a stand the plan did not name. A flat list that implements every repo, then pushes and deploys once, leaves finished repos unbuilt. Finishing deploy of one repo before the next repo's steps start is the other failure.
+
 ## Phase 3 — Write plan file
 
 Write `$PLANS_DIR/<slug>.plan.md` per PLAN-FORMAT (frontmatter + steps). Absolute path in reply.
