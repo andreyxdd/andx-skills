@@ -89,7 +89,7 @@ node ~/.agents/skills/andx-execute-and-review/scripts/review.mjs artifact --verd
   --target "$TARGET_BRANCH" --out "$WORKTREE_DIR/.cursor/reviews/$SLUG.json"
 ```
 
-INVALID → fix the inputs and re-run, never hand-edit. The parent commits only that file on `EXEC_BRANCH` (from `$WORKTREE_DIR`): `chore(review): add REVIEW-ARTIFACT for <plan-slug>`. Then andx-execute Phase F: orch Step 4 (ship-queue land), ledger `F`, `--deploy` path.
+INVALID → fix the inputs and re-run, never hand-edit. The parent commits only that file (and a `.gitignore` `--ensure` changed) on `EXEC_BRANCH`: `chore(review): add REVIEW-ARTIFACT for <plan-slug>`. Then andx-execute Phase F: orch Step 4 (ship-queue land), ledger `F`, `--deploy` path.
 
 ## MR mode (`--mr`)
 

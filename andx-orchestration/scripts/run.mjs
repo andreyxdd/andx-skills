@@ -3,7 +3,8 @@
 import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 export const TERMINAL = ["DONE", "ABORTED", "ESCALATED", "AWAITING_USER"];
@@ -74,7 +75,7 @@ export function runNames({ root, slug, wave, step, stamp }) {
 const USAGE = `run: one ledger per run at <primary checkout>/.worktrees/.andx-run/<slug>.json
 
   start --slug S --mode M [--plan P]
-                             write a fresh ledger and print REPO_ROOT, TARGET_BRANCH, STAMP, EXEC_BRANCH,
+                             write a fresh ledger (exit 2 while a live run holds S) and print REPO_ROOT, TARGET_BRANCH, STAMP, EXEC_BRANCH,
                              WORKTREE_DIR, SHIP_ID, PUSH_POLICY, EXECUTION_LOCATION as KEY=value lines;
                              tracked files changed in the primary checkout are listed on stderr as
                              DIRTY_PRIMARY (land refuses when the run touches one: commit them first);
@@ -89,7 +90,8 @@ const USAGE = `run: one ledger per run at <primary checkout>/.worktrees/.andx-ru
                              STALE <slug> idle= head= dirty=, exit 4; phase change or terminal: ENDED; no worktree: GONE
   gate <slug> [--cmd C]      run the full gate in WORKTREE_DIR and record it; land refuses a run without a PASS.
                              C: git config andx.gate when set (another --cmd is refused), else --cmd. Needs a clean
-                             worktree; one gate at a time per machine (others print WAITING). Whole output goes to
+                             worktree; one gate at a time per machine (others print WAITING <holder>); stopped after
+                             git config andx.gateMaxMin minutes (default 120). Whole output goes to
                              <slug>.gate.log beside the ledger, the last 40 lines to stdout, then
                              GATE <slug> PASS|FAIL exit=N sha= log=; exit 0 only on PASS, else 6
   landed <slug> <sha>        record the commit that landed on TARGET_BRANCH
@@ -189,34 +191,61 @@ function watch(root, file, data, slug, o) {
 }
 
 // One full gate per machine: parallel ones starve each other. A bound port is the lock: taking it is atomic
-// and the OS frees it when the process dies, so there is no stale lock to clean up.
-function gateLock(port, onWait) {
-  return new Promise((resolve, reject) => {
-    let told = false;
-    const attempt = () => {
-      const s = net.createServer((c) => c.destroy());
-      s.once("error", (e) => {
-        if (e.code !== "EADDRINUSE") return reject(e);
-        if (!told) onWait();
-        told = true;
-        setTimeout(attempt, 2000);
-      });
-      s.listen({ port, host: "127.0.0.1", exclusive: true }, () => resolve(s));
+// and the OS frees it when the process dies, so there is no stale lock to clean up. It answers with its holder.
+const ask = (port) => new Promise((resolve) => {
+  let text = "";
+  const c = net.connect({ port, host: "127.0.0.1" });
+  c.setTimeout(1000, () => c.destroy());
+  c.on("data", (d) => (text += d)).on("error", () => {}).on("close", () => resolve(text.startsWith("andx gate ") ? text.trim() : `port ${port}, held by no andx gate: set git config andx.gatePort`));
+});
+async function gateLock(port, me, slug) {
+  for (let told = ""; ; await new Promise((r) => setTimeout(r, 2000))) {
+    const s = net.createServer((c) => c.on("error", () => {}).end(`andx gate ${me}\n`));
+    const err = await new Promise((r) => s.once("error", r).listen({ port, host: "127.0.0.1", exclusive: true }, () => r(null)));
+    if (!err) return s;
+    if (err.code !== "EADDRINUSE") fail(2, `gate: cannot bind 127.0.0.1:${port} (${err.code}); in a sandbox, run the gate outside it`);
+    const by = await ask(port);
+    if (by !== told) console.log(`WAITING ${slug}: ${by}`);
+    told = by;
+  }
+}
+
+// Runs cmd in its own process group, so a timeout or a signal to us stops the tests too, not just the shell.
+function runGate(cmd, cwd, fd, minutes) {
+  return new Promise((resolve) => {
+    const posix = process.platform !== "win32";
+    const c = spawn(cmd, { cwd, shell: true, detached: posix, stdio: ["ignore", fd, fd], env: { ...process.env, ANDX_GATE: "1" } });
+    let why = null;
+    const stop = (reason) => {
+      why ??= reason;
+      try {
+        if (posix) process.kill(-c.pid, "SIGKILL");
+        else spawnSync("taskkill", ["/pid", String(c.pid), "/T", "/F"]);
+      } catch {}
     };
-    attempt();
+    const timer = setTimeout(stop, minutes * 60000, `timeout after ${minutes}m (git config andx.gateMaxMin)`);
+    for (const sig of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(sig, () => stop(sig));
+    c.on("error", (e) => resolve(e.code));
+    c.on("exit", (code, sig) => {
+      clearTimeout(timer);
+      resolve(why ?? code ?? sig);
+    });
   });
 }
 
 async function gate(root, file, slug, o) {
-  const data = readLedger(file);
-  const wt = data.vars?.WORKTREE_DIR;
-  if (!wt || !fs.existsSync(wt)) fail(2, `gate: no worktree ${wt ?? ""} (worktree.mjs create first)`);
-  const fixed = git(root, "config", "andx.gate").stdout?.trim();
+  const { vars, ship_id } = readLedger(file);
+  const wt = vars?.WORKTREE_DIR;
+  const cfg = (k, d) => git(root, "config", k).stdout?.trim() || d;
+  if (!wt || path.resolve(git(wt, "rev-parse", "--show-toplevel").stdout?.trim() || ".") !== path.resolve(wt)) fail(2, `gate: no worktree ${wt ?? ""} (worktree.mjs create first)`);
+  const fixed = cfg("andx.gate");
   if (fixed && o.cmd && o.cmd !== fixed) fail(2, `gate: this repo's full gate is git config andx.gate: ${fixed}`);
   const cmd = fixed || o.cmd;
   if (!cmd) fail(2, "gate needs --cmd (or git config andx.gate)");
-  const port = Number(git(root, "config", "andx.gatePort").stdout?.trim() || 47653);
-  const lock = await gateLock(port, () => console.log(`WAITING ${slug}: another full gate runs on this machine (port ${port})`));
+  const minutes = Number(cfg("andx.gateMaxMin", 120));
+  if (!(minutes > 0)) fail(2, "git config andx.gateMaxMin must be above 0");
+  // ANDX_GATE: a gate whose command runs a gate (this repo's own tests) is already inside the lock.
+  const lock = process.env.ANDX_GATE ? null : await gateLock(Number(cfg("andx.gatePort", 47653)), `${slug} pid ${process.pid} in ${wt}`, slug);
   // Read after the wait: the worktree may have moved while queued.
   const head = () => git(wt, "rev-parse", "HEAD").stdout.trim();
   const dirty = git(wt, "status", "--porcelain").stdout.trim();
@@ -224,16 +253,18 @@ async function gate(root, file, slug, o) {
   const sha = head();
   const log = path.join(path.dirname(file), `${slug}.gate.log`);
   const fd = fs.openSync(log, "w");
-  const r = spawnSync(cmd, { cwd: wt, shell: true, stdio: ["ignore", fd, fd] });
+  const exit = await runGate(cmd, wt, fd, minutes);
   fs.closeSync(fd);
   const moved = head() !== sha || git(wt, "status", "--porcelain", "--untracked-files=no").stdout.trim() !== "";
-  const status = r.status === 0 && !moved ? "PASS" : "FAIL";
+  const status = exit === 0 && !moved ? "PASS" : "FAIL";
   // Re-read: the parent may have written the ledger during the run.
-  writeLedger(file, { ...readLedger(file), gate: { cmd, sha, status, exit: r.status ?? r.signal, at: new Date().toISOString(), log } });
+  const now = readLedger(file);
+  if (now?.ship_id !== ship_id) fail(2, `gate: ${file} now belongs to ${now?.ship_id ?? "nothing"}, not ${ship_id}; result not recorded`);
+  writeLedger(file, { ...now, gate: { cmd, sha, status, exit, at: new Date().toISOString(), log } });
   console.log(fs.readFileSync(log, "utf8").trimEnd().split("\n").slice(-40).join("\n"));
   if (moved) console.log("the worktree changed while the gate ran: commit, then run it again");
-  console.log(`GATE ${slug} ${status} exit=${r.status ?? r.signal} sha=${sha.slice(0, 12)} log=${log}`);
-  lock.close();
+  console.log(`GATE ${slug} ${status} exit=${exit} sha=${sha.slice(0, 12)} log=${log}`);
+  lock?.close();
   process.exitCode = status === "PASS" ? 0 : 6;
 }
 
@@ -281,6 +312,10 @@ function main(args) {
 
   if (cmd === "start") {
     if (!Object.hasOwn(REQUIRED, o.mode ?? "")) fail(2, `bad mode: ${o.mode ?? ""} (${Object.keys(REQUIRED).join("|")})`);
+    const live = readLedger(file);
+    if (live && !TERMINAL.includes(String(live.terminal ?? "")) && Date.now() - fs.statSync(file).mtimeMs <= STALE_MS) {
+      fail(2, `slug ${slug} is taken by a live run (${live.ship_id}, phase ${live.phase}): use another --slug, or if that run is yours and over: node "${fileURLToPath(import.meta.url)}" end ${slug} --terminal ABORTED --repo "${root}"`);
+    }
     const target = git(root, "branch", "--show-current").stdout?.trim();
     if (!target) fail(2, `primary checkout ${root} is not on a branch`);
     let policy;

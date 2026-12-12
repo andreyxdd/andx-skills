@@ -52,7 +52,7 @@ const hold = (id) => {
 beforeEach(() => {
   repo = fs.realpathSync.native(fs.mkdtempSync(join(tmpdir(), "shipq-")));
   git(repo, "init", "-q", "-b", "main");
-  for (const [k, v] of [["user.name", "t"], ["user.email", "t@t"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"]]) git(repo, "config", k, v);
+  for (const [k, v] of [["user.name", "t"], ["user.email", "t@t"], ["commit.gpgsign", "false"], ["core.autocrlf", "false"], ["andx.gatePort", String(20000 + (process.pid % 20000))]]) git(repo, "config", k, v);
   fs.writeFileSync(join(repo, "shared.txt"), "1\n2\n3\n");
   git(repo, "add", "-A");
   git(repo, "commit", "-q", "-m", "base");
@@ -421,6 +421,25 @@ test("land: after the gate a review record lands untested, a code commit runs --
   commit("late.txt");
   assert.equal(land().status, 8);
   git(wt, "reset", "-q", "--hard", "HEAD~1");
+  commit("plans/models.py");
+  assert.equal(land().status, 8, "a source folder called plans is not a record");
+  git(wt, "reset", "-q", "--hard", "HEAD~1");
   commit(".cursor/reviews/s.json");
   assert.equal(land().status, 0);
+});
+
+test("land: a gate from before the run's first commit is refused; a run without a ledger is always tested", () => {
+  const vars = Object.fromEntries(spawnSync(process.execPath, [RUN, "start", "--slug", "s", "--mode", "execute", "--repo", repo], { encoding: "utf8" })
+    .stdout.trim().split("\n").map((l) => l.split("=")));
+  const wt = vars.WORKTREE_DIR;
+  git(repo, "worktree", "add", "-q", "-b", vars.EXEC_BRANCH, wt);
+  assert.equal(gate("s").status, 0);
+  fs.writeFileSync(join(wt, "f.txt"), "f");
+  git(wt, "add", "-A");
+  git(wt, "commit", "-q", "-m", "f");
+  hold(vars.SHIP_ID);
+  const land = () => q("land", vars.SHIP_ID, "--worktree", wt, "--target", "main", "--test", "node -e \"process.exit(3)\"").status;
+  assert.equal(land(), 10);
+  fs.rmSync(join(repo, ".worktrees", ".andx-run", "s.json"));
+  assert.equal(land(), 8);
 });

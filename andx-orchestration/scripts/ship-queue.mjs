@@ -5,7 +5,7 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { dataDirs, readLedger } from "./run.mjs";
+import { readLedger } from "./run.mjs";
 
 const RUN = path.join(path.dirname(fileURLToPath(import.meta.url)), "run.mjs");
 const NS = "refs/andx/ship";
@@ -27,9 +27,9 @@ const USAGE = `ship-queue: one run lands and deploys at a time; others wait in j
                                  holder only, lock kept on every outcome. Before touching anything it checks that DIR
                                  is a linked worktree (the ledger's WORKTREE_DIR when there is one; else exit 2) and
                                  that TARGET can land as below (else exit 9) and that the run ledger holds a full gate
-                                 PASS on a commit of this branch (run.mjs gate; else exit 10). Then: merge TARGET into
+                                 PASS on a commit TARGET lacks (run.mjs gate; else exit 10). Then: merge TARGET into
                                  DIR's branch (conflict: abort, CONFLICT f1,f2, exit 6); if HEAD now differs from the
-                                 gated commit outside the plans and reviews folders, run the shell command CMD in DIR
+                                 gated commit outside {.andx,.cursor}/{plans,reviews}, or no ledger has <id>, run the shell command CMD in DIR
                                  (non-zero: exit 8); then land without switching branches: primary checkout on TARGET
                                  -> merge --ff-only; primary detached and TARGET checked out nowhere -> update-ref
                                  refs/heads/TARGET; otherwise exit 9. Prints LANDED <id> <sha>, then records the sha
@@ -282,9 +282,11 @@ function main(args) {
     };
     const mode = landMode();
     const before = rev(wt, "HEAD");
+    const has = (sha, tip) => at(wt, "merge-base", "--is-ancestor", sha, tip).status === 0;
     // Ledgers from before run.mjs gate have no such key; they keep the old rule (test only what the merge changed).
+    // A gated commit TARGET already has is one from before this run's work, so it proves nothing.
     const gated = led && "gate" in led;
-    if (gated && !(led.gate?.status === "PASS" && at(wt, "merge-base", "--is-ancestor", led.gate.sha, before).status === 0)) {
+    if (gated && !(led.gate?.status === "PASS" && has(led.gate.sha, before) && !has(led.gate.sha, old))) {
       fail(10, `no full gate PASS on ${exec} (last: ${led.gate ? `${led.gate.status} at ${led.gate.sha.slice(0, 12)}, ${led.gate.log}` : "none"}): run node "${RUN}" gate ${led.slug} --repo "${root}", then land again`);
     }
     const m = at(wt, "merge", "--no-edit", target);
@@ -296,8 +298,9 @@ function main(args) {
       process.exit(6);
     }
     const head = rev(wt, "HEAD");
-    const records = [...Object.values(dataDirs(wt)), ".cursor/reviews", ".andx/reviews"].map((d) => `:(exclude)${d}`);
-    if (gated ? at(wt, "diff", "--quiet", led.gate.sha, head, "--", ".", ...records).status !== 0 : head !== before) {
+    const records = [".andx", ".cursor"].flatMap((d) => [`:(exclude)${d}/plans`, `:(exclude)${d}/reviews`]);
+    // No ledger: nothing shows what was tested, so always test.
+    if (gated ? at(wt, "diff", "--quiet", led.gate.sha, head, "--", ".", ...records).status !== 0 : !led || head !== before) {
       const t = spawnSync(o.test, { cwd: wt, shell: true, stdio: ["ignore", 2, 2] });
       if (t.status !== 0) fail(8, `TEST FAILED (exit ${t.status ?? t.signal}) on ${exec} with ${target} merged in: ${o.test}`);
     }

@@ -91,8 +91,8 @@ Plans and review records live in the target repo. `node ~/.agents/skills/andx-or
 
 Worktrees separate files, not processes, so runs from different harnesses meet in three places:
 
-- **Full gate:** `run.mjs gate <slug>` runs it in the run's worktree and records command, commit and result; `ship-queue.mjs land` refuses (exit 10) a run without a PASS. Name the repo's gate once with `git config andx.gate "<command>"` and no run can substitute a smaller one. One gate runs at a time per machine; the lock is a bound local port (47653, `git config andx.gatePort`), which the OS frees if the gate dies.
-- **Stop hook:** it re-prompts only the conversation whose transcript holds the run's `SHIP_ID=` line from `run.mjs start`. A forked conversation inherits that line.
+- **Full gate:** `run.mjs gate <slug>` runs it in the run's worktree and records command, commit and result; `ship-queue.mjs land` refuses (exit 10) a run without a PASS. Name the repo's gate once with `git config andx.gate "<command>"` and no run can substitute a smaller one. One gate runs at a time per machine; the lock is a bound local port (47653, `git config andx.gatePort`), which the OS frees if the gate dies. A gate stops after `git config andx.gateMaxMin` minutes (default 120), and a signal to it stops its tests too (except SIGKILL). It needs to bind that port, so a sandbox that forbids it must let the gate run outside.
+- **Stop hook:** it re-prompts only the conversation whose transcript holds the run's `SHIP_ID=` line from `run.mjs start`. Cursor transcripts hold no tool output, so there the agent has to write the line in its reply, as the orchestration skill says. A forked conversation inherits it.
 - **Processes:** agents stop only PIDs they started.
 
 ### Worktree backend

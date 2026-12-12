@@ -338,10 +338,63 @@ test("gate: git config andx.gate is the gate, another --cmd is refused", () => {
   assert.equal(ledger("g").gate.cmd, "node -p 1");
 });
 
+// Outside any lock an outer gate of this repo's own tests may hold.
+const gateBg = (cmd) => {
+  const { ANDX_GATE, ...env } = process.env;
+  return spawn(process.execPath, [SCRIPT, "gate", "g", "--cmd", cmd, "--repo", repo], { env });
+};
+
+test("gate: a nested gate runs inside the outer one's lock", () => {
+  gateRun();
+  const inner = `"${process.execPath}" "${SCRIPT}" gate g --cmd "node -p 1" --repo "${repo}"`;
+  const { ANDX_GATE, ...env } = process.env;
+  const r = spawnSync(process.execPath, [SCRIPT, "gate", "g", "--cmd", inner, "--repo", repo], { encoding: "utf8", env, timeout: 20000 });
+  assert.equal(r.status, 0, r.stdout + r.stderr);
+});
+
+test("gate: a signal and the time limit stop the tests too, and neither passes", { skip: process.platform === "win32" }, async () => {
+  gateRun();
+  const pidFile = join(repo, "pid");
+  const cmd = `node -e "require('fs').writeFileSync('${pidFile}',String(process.pid));setInterval(()=>{},1000)" ; true`;
+  const dead = async () => {
+    const pid = Number(fs.readFileSync(pidFile, "utf8"));
+    for (let i = 0; i < 100; i++) {
+      try {
+        process.kill(pid, 0);
+      } catch {
+        return true;
+      }
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    return false;
+  };
+  const c = gateBg(cmd);
+  const done = new Promise((res) => c.on("close", res));
+  while (!fs.existsSync(pidFile) || !fs.readFileSync(pidFile, "utf8")) await new Promise((r) => setTimeout(r, 20));
+  c.kill("SIGTERM");
+  assert.equal(await done, 6);
+  assert.deepEqual([ledger("g").gate.status, ledger("g").gate.exit, await dead()], ["FAIL", "SIGTERM", true]);
+  git("config", "andx.gateMaxMin", "0.02");
+  assert.equal(run(["gate", "g", "--cmd", cmd]).status, 6);
+  assert.match(String(ledger("g").gate.exit), /^timeout/);
+  assert.equal(await dead(), true);
+});
+
+test("start refuses a slug a live run holds; a gate never writes into another run's ledger", () => {
+  gateRun();
+  const r = run(["start", "--slug", "g", "--mode", "execute"]);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /taken by a live run .*end g --terminal ABORTED/);
+  const file = join(repo, ".worktrees", ".andx-run", "g.json");
+  fs.writeFileSync(join(repo, "swap.mjs"), `import fs from "node:fs"; const f = ${JSON.stringify(file)}; fs.writeFileSync(f, JSON.stringify({ ...JSON.parse(fs.readFileSync(f)), ship_id: "other" }));`);
+  assert.equal(run(["gate", "g", "--cmd", `node "${join(repo, "swap.mjs")}"`]).status, 2);
+  assert.equal(ledger("g").gate, null);
+});
+
 test("gate: a second gate on the machine waits for the first", async () => {
   gateRun();
   const start = (cmd) => {
-    const c = spawn(process.execPath, [SCRIPT, "gate", "g", "--cmd", cmd, "--repo", repo]);
+    const c = gateBg(cmd);
     c.out = "";
     c.stdout.on("data", (d) => (c.out += d));
     c.done = new Promise((res) => c.on("close", res));
@@ -352,5 +405,5 @@ test("gate: a second gate on the machine waits for the first", async () => {
   while (!fs.existsSync(started)) await new Promise((r) => setTimeout(r, 20));
   const b = start(`node -e "process.exit(require('fs').existsSync('${ended}')?0:1)"`);
   assert.deepEqual([await a.done, await b.done], [0, 0], a.out + b.out);
-  assert.match(b.out, /^WAITING g/);
+  assert.match(b.out, /^WAITING g: andx gate g pid \d+ in /);
 });

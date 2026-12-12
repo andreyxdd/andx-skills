@@ -101,7 +101,7 @@ afterEach(async () => {
   }
 });
 
-test("runs land in ready order, each a fast-forward, re-tested only when the integrate changed EXEC", { timeout: 60000 }, async () => {
+test("runs land in ready order, each a fast-forward and, having no run ledger, each tested", { timeout: 60000 }, async () => {
   branch("a", "a.txt", "a\n");
   branch("b", "shared.txt", BASE.replace("2\n", "b\n"));
   branch("c", "shared.txt", BASE.replace("9\n", "c\n"));
@@ -110,7 +110,7 @@ test("runs land in ready order, each a fast-forward, re-tested only when the int
   assert.deepEqual(landings(), ["merge b: Fast-forward", "merge c: Fast-forward", "merge a: Fast-forward"]);
   assert.equal(fs.readFileSync(join(repo, "shared.txt"), "utf8"), "1\nb\n3\n4\n5\n6\n7\n8\nc\n10\n");
   assert.equal(fs.readFileSync(join(repo, "a.txt"), "utf8"), "a\n");
-  assert.equal(tested(), "ran\nran\n");
+  assert.equal(tested(), "ran\nran\nran\n");
 });
 
 test("a conflicting integrate keeps the lock and nothing lands until it is released", { timeout: 60000 }, async () => {

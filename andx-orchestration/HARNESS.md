@@ -32,7 +32,7 @@ First hit (also `ponytail-audit`): `~/.agents/skills/ponytail-review/SKILL.md`, 
 ## Goals and continuation
 
 - Cursor goal (optional, parent only): `CreateGoal` once with `{"objective": "<mode-scoped Definition of done>"}` (MR mode never requires DEPLOYED); `UpdateGoal` `{"status": "complete"}` only after a requirement-by-requirement audit with fresh output. Claude `/goal` is user-only.
-- Stop hook `hooks/andx-continue.mjs`: re-prompts while a run whose `start` output is in this transcript is non-terminal, max 5; another session's run is not yours. Never end DONE to silence it.
+- Stop hook `hooks/andx-continue.mjs`: re-prompts while a run whose `SHIP_ID=<id>` line is in this transcript is non-terminal, max 5. Never end DONE to silence it.
 - `hooks/guard-primary.mjs` (PreToolUse; parses Codex `apply_patch`): during a non-terminal run denies parent edits to the primary checkout outside `.worktrees/`, `.andx/`, plans/reviews dirs (`run.mjs dirs`); fail-open.
 
 ## Evidence rule
