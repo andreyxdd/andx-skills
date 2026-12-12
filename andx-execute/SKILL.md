@@ -15,7 +15,13 @@ Vague acceptance in a plan → `/andx-plan`. No plan → the prompt is the spec 
 
 Handoff **pass**; full gate green; landed; post-merge check; cleanup quoted; lock released (`--deploy`: by andx-deploy); `run.mjs end --terminal DONE` (`--deploy`: `--deployed PASS`).
 
-**Umbrella** (`multi_repo: true`): check each child is ready, its repo clean (bar `dirs --ensure`'s line); run each alone, in order, to `DONE` with the user's flags, switching root (HARNESS); stop at a failure.
+**Umbrella** (`multi_repo: true`): check each child is ready, its repo clean (bar `dirs --ensure`'s line). Each child is one repo. Independent repos have workers in flight together; switch root per repo (HARNESS); stop at a failure. Do not take each child to `DONE` before the next starts — shipping follows Repo pipelines.
+
+## Repo pipelines
+
+Waves already run independent steps in parallel (EXEC-MATRIX in [SKILL-MAP](../andx-orchestration/SKILL-MAP.md)); do not add a second scheduler. andx-execute may have several repo workers in flight. Overlap is the point.
+
+A repo whose own steps are verified may push, build, and deploy while another repo is still being coded or reviewed. Do not wait for the slowest repo. Deploy uses that repo's product CI bridge (`build:image`, then the named stand's deploy job). Do not hand-edit gitops pins, deploy a repo before its own verification, or deploy a stand the plan did not name. A flat "implement every repo, then push and deploy once" leaves finished repos unbuilt. A strict "finish deploy of repo A before starting repo B" is the other failure.
 
 ## Preflight (read-only)
 
