@@ -23,6 +23,7 @@ const git = (...a) => spawnSync("git", a, { cwd: repo, encoding: "utf8" });
 beforeEach(() => {
   repo = fs.realpathSync.native(fs.mkdtempSync(join(tmpdir(), "run-")));
   git("init", "-q", "-b", "main");
+  for (const [k, v] of [["user.name", "t"], ["user.email", "t@t"], ["commit.gpgsign", "false"]]) git("config", k, v);
 });
 afterEach(() => fs.rmSync(repo, { recursive: true, force: true }));
 
@@ -300,7 +301,7 @@ test("watch: STALE when the worktree is idle, ENDED on a phase change, GONE with
 
 // A committed run worktree for slug "g", as worktree.mjs create leaves it.
 const gateRun = () => {
-  for (const [k, v] of [["user.name", "t"], ["user.email", "t@t"], ["commit.gpgsign", "false"], ["andx.gatePort", String(20000 + (process.pid % 20000))]]) git("config", k, v);
+  git("config", "andx.gatePort", String(20000 + (process.pid % 20000)));
   git("commit", "-q", "--allow-empty", "-m", "base");
   const v = vars(ok("start", "--slug", "g", "--mode", "execute"));
   git("worktree", "add", "-q", "-b", v.EXEC_BRANCH, v.WORKTREE_DIR);

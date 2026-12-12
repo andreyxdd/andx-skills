@@ -15,19 +15,13 @@ Vague acceptance in a plan → `/andx-plan`. No plan → the prompt is the spec 
 
 Handoff **pass**; full gate green; landed; post-merge check; cleanup quoted; lock released (`--deploy`: by andx-deploy); `run.mjs end --terminal DONE` (`--deploy`: `--deployed PASS`).
 
-**Umbrella** (`multi_repo: true`): check each child is ready, its repo clean (bar `dirs --ensure`'s line). Each child is one repo. Independent repos have workers in flight together; switch root per repo (HARNESS); stop at a failure. Do not take each child to `DONE` before the next starts — shipping follows Repo pipelines.
-
-## Repo pipelines
-
-Waves already run independent steps in parallel (EXEC-MATRIX in [SKILL-MAP](../andx-orchestration/SKILL-MAP.md)); do not add a second scheduler. andx-execute may have several repo workers in flight. Overlap is the point.
-
-A repo whose own steps are verified may push, build, and deploy while another repo is still being coded or reviewed. Do not wait for the slowest repo. Deploy uses that repo's product CI bridge (`build:image`, then the named stand's deploy job). Do not hand-edit gitops pins, deploy a repo before its own verification, or deploy a stand the plan did not name. A flat "implement every repo, then push and deploy once" leaves finished repos unbuilt. A strict "finish deploy of repo A before starting repo B" is the other failure.
+**Umbrella** (`multi_repo: true`): check each child is ready, its repo clean (bar `dirs --ensure`'s line). Run independent repos together, switching root (HARNESS); each ships once its own verification passes. Deploy via its CI (`build:image`, then a plan-named stand's deploy job); never hand-edit gitops pins. Stop at a failure.
 
 ## Preflight (read-only)
 
-1. Anchor plan: `$PLANS_DIR/*.plan.md` (`run.mjs dirs`) with `andx_ready: true`; missing `depends`/`touch`/`verification` → `/andx-plan`. **No plan** (none named, none ready, or the user only gave a prompt): skip plan steps 2 and 3, `SLUG` = `unnamed` (or `debug`/`hotfix` from the prompt), no `--plan` to `run.mjs start`, no `--touch` to `ship-queue` (overlap check is advisory). The user's prompt becomes the goal; the parent writes its steps as a numbered list in the worker prompt, each with one falsifiable check, and states any ambiguity before spawn instead of guessing.
+1. Anchor plan: `$PLANS_DIR/*.plan.md` (`run.mjs dirs`) with `andx_ready: true`; missing `depends`/`touch`/`verification` → `/andx-plan`. **No plan** (none named or ready): skip plan steps 2 and 3, `SLUG` = `unnamed` (or `debug`/`hotfix` from the prompt), no `--plan` to `run.mjs start`, no `--touch` to `ship-queue` (overlap check is advisory). The prompt is the goal; the parent writes its steps as a numbered list in the worker prompt, each with one falsifiable check, and states ambiguity before spawn.
 2. Parse steps per [PARSE.md](../andx-plan/PARSE.md) (plan only). **`DOCS_ONLY`** when `workstream: docs` or every step `kind: docs`; prompt-only: docs when the prompt asks only for docs.
-3. Load `knowledge_refs` / `design_refs` / `pipeline/<stage>/CONTEXT.md` into the worker prompt (plan only; prompt-only: load the repo's AGENTS.md / CLAUDE.md).
+3. Load `knowledge_refs` / `design_refs` / `pipeline/<stage>/CONTEXT.md` into the worker prompt (prompt-only: the repo's AGENTS.md / CLAUDE.md).
 4. Toolchain (test/lint/build/e2e/doc verifier) → verification table per plan `verification` / CI.
 5. **`REACT_STACK`:** true (unless `stack: none` or docs) when stack ∈ {react,react-next,next}, package.json has react/next, or touch matches `.tsx|.jsx|app|pages|components|src/`. Flag impeccable / react-best-practices (SKILL-MAP).
 6. Orch Step 1: `node "$S/run.mjs" start --slug "$SLUG" --mode execute [--plan "$PLAN"]` (`--plan` only with a plan; `--deploy`: `deploy`); `EXECUTION_LOCATION=local` → no cloud agents. `--deploy`: before `start`, name what the deploy ships beyond this plan and get any in-chat deploy go the workspace rules want (HARNESS).
