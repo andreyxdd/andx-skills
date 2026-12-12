@@ -356,6 +356,8 @@ export function tierOf(paths, cfg) {
   return paths.length && paths.every((f) => any(cfg?.light, f) && !any(cfg?.full, f)) ? "light" : "full";
 }
 
+// Older Node leaves import.meta.main undefined: without this line the CLI would exit 0 having done nothing.
+if (import.meta.main === undefined && process.argv[1]?.endsWith(import.meta.url.split("/").pop())) throw new Error(`needs Node 22.18+, this is ${process.version}`);
 if (import.meta.main) {
   const { values: o, positionals: [cmd] } = parseArgs({
     allowPositionals: true,

@@ -5,7 +5,7 @@ disable-model-invocation: true
 ---
 # Andx Orchestration
 
-Protocol for **parent orchestrators**. Each lifecycle step is one CLI call whose `--help` holds the rules.
+For **parent orchestrators**. Each step is one CLI call whose `--help` holds the rules.
 
 Skill routing: [SKILL-MAP.md](./SKILL-MAP.md) · Harness: [HARNESS.md](./HARNESS.md)
 
@@ -23,19 +23,19 @@ After the handoff: `MERGE_BASE_SHA=$(git merge-base "$TARGET_BRANCH" "$EXEC_BRAN
 
 - Record each composer phase id when reached: `node "$S/run.mjs" phase "$SLUG" <id>` (required ids: `node "$S/run.mjs" --help`).
 - End: `node "$S/run.mjs" end "$SLUG" --terminal DONE|ABORTED|ESCALATED|AWAITING_USER --merged … --pushed … --mr … --deployed …` (DONE needs every required phase; `AWAITING_USER` = a question only the user can answer). The reply ends with the status line it prints, plus `Next: /retro (review this run for environment fixes)` when the run escalated, needed ≥ 2 review rounds, or a worker died.
-- While it is non-terminal, hooks re-prompt the parent and lock the primary checkout; never end DONE to silence them ([HARNESS](./HARNESS.md#goals-and-continuation)).
+- While non-terminal, hooks re-prompt the parent and lock the primary checkout ([HARNESS](./HARNESS.md#goals-and-continuation)).
 
 ## Step 1 — Create the worktree
 
 First `node "$S/run.mjs" start --slug "$SLUG" --mode <composer's mode>`. Then, before any implementation spawn, clean tree or not ([/andx-debug-and-fix](../andx-debug-and-fix/SKILL.md) defers these to its Phase C):
 
 1. Stale worktrees: `node "$S/worktree.mjs" sweep`; quote `removed= kept=`. `--apply` only on user request.
-2. Overlap warning (advisory): `node "$S/ship-queue.mjs" announce "$SHIP_ID" --touch <plan touch>`, then `node "$S/ship-queue.mjs" status "$SHIP_ID" --touch <plan touch>`.
+2. Overlap (advisory): `node "$S/ship-queue.mjs" announce "$SHIP_ID" --touch <plan touch>`, then `node "$S/ship-queue.mjs" status "$SHIP_ID" --touch <plan touch>`.
 3. `node "$S/worktree.mjs" create --slug "$SLUG"` (wave worktrees: [/andx-schedule](../andx-schedule/SKILL.md)); quote each setup exit code. Non-zero → report, stop.
 
 ## Step 2 — Spawn subagent
 
-Spawn (HARNESS) after reading [WORKSPACE-RULES.md](./WORKSPACE-RULES.md) (also before reviewers). Prompt: `REPO_ROOT`, `TARGET_BRANCH`, `EXEC_BRANCH`, `WORKTREE_DIR`, `PORT` (not for the analyst); role file [WORKER.md](../andx-execute/WORKER.md) for workers, debug-and-fix Phase B for the analyst; anchored plan, verification table, bug/deploy evidence; companions per SKILL-MAP; the Step 3 return schema. Background spawn: `run.mjs wait "$SLUG"` first (arms Stop-hook quiet and returns; does not sleep).
+Spawn (HARNESS) after reading [WORKSPACE-RULES.md](./WORKSPACE-RULES.md) (also before reviewers). Prompt: `REPO_ROOT`, `TARGET_BRANCH`, `EXEC_BRANCH`, `WORKTREE_DIR`, `PORT` (not for the analyst); role file [WORKER.md](../andx-execute/WORKER.md) for workers, debug-and-fix Phase B for the analyst; anchored plan, verification table, bug/deploy evidence; companions per SKILL-MAP; the Step 3 return schema. Background spawn: `run.mjs wait "$SLUG"` first.
 
 Resume the agent (HARNESS) in the same worktree; new spawn when the role changes (analyst → worker) or the worktree is gone. Beside each background worker run `node "$S/run.mjs" watch "$SLUG"` (background shell; stop it on the handoff). **Worker died** (error, timeout, `Aborted`, watch `STALE`): check `git -C "$WORKTREE_DIR" status --short` and `git log "$TARGET_BRANCH..$EXEC_BRANCH" --oneline`, resume the **same** agent ("continue from current worktree state"), rewatch. No agent id → spawn once `git status --short` holds still for 60s (one worker per worktree). After 2 resumes or a second `STALE`: new spawn only if the worktree is gone, else report `worker dead`, end `AWAITING_USER`.
 
@@ -45,9 +45,9 @@ Worker: `## Handoff` in [WORKER.md](../andx-execute/WORKER.md#phase-4--commit-an
 
 ## Step 4 — Land (always on pass)
 
-After a pass handoff with Phase 3 green on `EXEC_BRANCH`. Queue, landing, release and halt rules: `node "$S/ship-queue.mjs" --help`.
+After a pass handoff. Queue, landing, release and halt rules: `node "$S/ship-queue.mjs" --help`.
 
-0. **Full gate** (no lock): the repo's (AGENTS.md; else plan verification + regression) in `$WORKTREE_DIR`; red → worker. `GATED_SHA=$EXEC_HEAD`.
+0. **Full gate** (no lock; HARNESS long wait): `node "$S/run.mjs" gate "$SLUG" --cmd "<the repo's (AGENTS.md), else plan verification + regression>"`; only its recorded PASS lets `land` run (else exit 10). Red → worker. `GATED_SHA=$EXEC_HEAD`.
 1. **Queue** (not for push-to-MR runs), one background shell (HARNESS long wait): `node "$S/ship-queue.mjs" join "$SHIP_ID" --touch <plan touch> && node "$S/ship-queue.mjs" wait "$SHIP_ID"`. `GRANTED` → go; `HALTED` → stop, `node "$S/run.mjs" end "$SLUG" --terminal AWAITING_USER`, quote `node "$S/ship-queue.mjs" status "$SHIP_ID"`. Holder: `node "$S/ship-queue.mjs" heartbeat "$SHIP_ID"` at phase boundaries and around long waits (CI, deploy, health).
 2. **Land:** `node "$S/ship-queue.mjs" land "$SHIP_ID" --worktree "$WORKTREE_DIR" --test "<area gate since $MERGE_BASE_SHA, else the full gate>"`. `CONFLICT` (exit 6, also from `join`) → item 3. Exit 9 → follow its message; dirty primary → wait 2 min, retry ≤ 3, then report overlapping files + the user's recovery `git -C "$REPO_ROOT" merge --ff-only "$EXEC_BRANCH"`.
 3. **Conflicts:** the worker (never the parent) resolves them on `EXEC_BRANCH`, keeping both sides when compatible (irreconcilable → abort the merge, ask the user). Then Phase 3 on EXEC; review-gated parents run bug review (HARNESS) on the resolution delta when product source changed.
@@ -61,7 +61,8 @@ No partial merge unless asked; keep the worktree; report branches, `WORKTREE_DIR
 
 ## Guardrails
 
-- The parent never edits source, even a one-line lint fix (a worker does, in `.worktrees/`); it reads anything, runs read-only and deploy commands, writes plans, ledgers and chat.
+- The parent never edits source, even one line (a worker does); it reads, runs read-only and deploy commands, writes plans, ledgers and chat.
 - The parent stays at `REPO_ROOT` (switch workspace root (HARNESS) back to it on drift); workers use absolute `$WORKTREE_DIR` paths.
 - The primary checkout changes only by `land` or item 4's `merge --ff-only`; never `git stash`, `reset`, `checkout` or `clean` there.
+- Other runs share this machine: stop only PIDs you started, never `pkill`/`killall` by name.
 - "Done" = landed + post-merge check + quoted cleanup, all fresh. Push and deploy start after cleanup.

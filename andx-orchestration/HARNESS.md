@@ -2,14 +2,14 @@
 
 Skills name a capability with "(HARNESS)"; this maps it to tools. Never invent tool parameters. Install layout per harness: README. **Other** = Pi, Gemini, OpenCode, Copilot, Droid, Qwen, Amp, Windsurf, Cline, Goose (skills only).
 
-| Capability | Cursor | Claude Code | Codex | Kimi Code | Other |
+| Capability | Cursor, Grok Build | Claude Code | Codex | Kimi Code | Other |
 |---|---|---|---|---|---|
 | **Spawn** named agent, blocking | `Task(subagent_type="andx-worker", run_in_background=false)` | `Agent` + agent name | named agent (`~/.codex/agents`) | `Agent` + agent name | `spawn.mjs --agent NAME` |
 | Parallel | several Task calls, one message | several Agent calls, one message | several agents, one turn | several Agent calls | one background `spawn.mjs` each, wait for all |
 | **Read-only** agent | `readonly: true` | `disallowedTools` | `spawn.mjs --cli codex --readonly` (agents inherit the sandbox) | `disallowedTools` | `spawn.mjs --readonly` |
 | **Resume** agent | `resume=<id>` | `SendMessage` | same thread | same agent | new `spawn.mjs`, prior handoff in the prompt |
 | **Long wait** (CI, deploy, queue) | Shell `block_until_ms: 0`, then `AwaitShell` | `Monitor` or background Bash | background exec, poll | background task | background shell, poll |
-| **Stop-hook quiet** (`run.mjs wait`) | Arms `waiting_until` and **returns immediately** (does not sleep). Use before a *background* spawn only. Never treat it as a sleep, and never pair it with a home-directory `find`. | same | same | same | same |
+| **Stop-hook quiet** (`run.mjs wait`) | Returns immediately, never a sleep. Only before a *background* spawn or gate. Never pair it with a home-directory `find`. | same | same | same | same |
 | **Ask user** | `AskQuestion` | `AskUserQuestion` | `request_user_input`, else numbered options | numbered options | its question tool, else numbered options |
 | **Switch workspace root** | `move_agent_to_root` | restart in the repo | restart in the repo | restart in the repo | restart in the repo |
 | **Bug review** (slot `bugbot`) | `Task(subagent_type="bugbot")` per `~/.cursor/skills-cursor/review-bugbot/SKILL.md` | `/code-review` (GitLab `--comment` ≥ 2.1.257) | `andx-bug-reviewer`, read-only as above | `andx-bug-reviewer` | `spawn.mjs --agent andx-bug-reviewer --readonly` |
@@ -32,7 +32,7 @@ First hit (also `ponytail-audit`): `~/.agents/skills/ponytail-review/SKILL.md`, 
 ## Goals and continuation
 
 - Cursor goal (optional, parent only): `CreateGoal` once with `{"objective": "<mode-scoped Definition of done>"}` (MR mode never requires DEPLOYED); `UpdateGoal` `{"status": "complete"}` only after a requirement-by-requirement audit with fresh output. Claude `/goal` is user-only.
-- Stop hook `hooks/andx-continue.mjs`: re-prompts while the ledger written in this conversation is non-terminal, max 5. Never end DONE to silence it.
+- Stop hook `hooks/andx-continue.mjs`: re-prompts while a run whose `start` output is in this transcript is non-terminal, max 5; another session's run is not yours. Never end DONE to silence it.
 - `hooks/guard-primary.mjs` (PreToolUse; parses Codex `apply_patch`): during a non-terminal run denies parent edits to the primary checkout outside `.worktrees/`, `.andx/`, plans/reviews dirs (`run.mjs dirs`); fail-open.
 
 ## Evidence rule

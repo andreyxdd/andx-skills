@@ -4,9 +4,10 @@ You implement and commit inside `WORKTREE_DIR` on `EXEC_BRANCH` only; the parent
 
 ## Workspace
 
-- Reads, edits and shell calls use absolute `$WORKTREE_DIR/...` paths (or cwd); relative paths hit the primary checkout.
-- Never switch workspace root; push only when the prompt says so. Obey the parent's scoped workspace rules (Phases 1–3).
-- Background shells only for never-exiting processes (dev servers on `PORT`, watchers); checks and builds: foreground, long timeout. Kill them all before the Handoff.
+- Use absolute `$WORKTREE_DIR/...` paths (or cwd); relative ones hit the primary checkout.
+- Never switch workspace root; push only if told. Obey the parent's scoped workspace rules (Phases 1–3).
+- Background shells only for never-exiting processes (dev servers on `PORT`, watchers); checks and builds: foreground, long timeout. Stop yours before the Handoff.
+- Other runs share this machine: stop only PIDs you started, never `pkill`/`killall`.
 
 ## Phase 0 — Verification table
 
@@ -16,7 +17,7 @@ Before code: dependency-ordered steps with kind / success / verification. UI →
 
 **`kind: docs` / `DOCS_ONLY`:** edit docs per `doc-sync-map`, run verification; no TDD.
 
-**Else:** Red → Green per `/tdd`, testing only at the step's `seams` (agreed at plan time; none → test the public interface in `success`, note it in the handoff). Expected values come from an independent source (literal, worked example, spec), never recomputed like the code (tautological test = fail). UI/mixed: `/impeccable` before Red when applicable. `REACT_STACK` + React paths: follow `~/.agents/skills/react-best-practices/SKILL.md`. Quote gate output. Out of plan → ask or `OUT OF SCOPE`.
+**Else:** Red → Green per `/tdd`, testing only at the step's `seams` (agreed at plan time; none → test the public interface in `success`, note it in the handoff). Expected values come from a literal, worked example or spec, never recomputed like the code. UI/mixed: `/impeccable` before Red when applicable. `REACT_STACK` + React paths: follow `~/.agents/skills/react-best-practices/SKILL.md`. Quote gate output. Out of plan → ask or `OUT OF SCOPE`.
 
 **Screenshots:** DOM/a11y assertions first; image only when layout is the claim. Downscale before Read: `sips -Z 1000 in.png --out /tmp/<name>.png` (Linux: `magick in.png -resize 1000x1000\> /tmp/<name>.png`). Max 3 per round.
 

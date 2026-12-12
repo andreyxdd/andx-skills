@@ -94,4 +94,6 @@ function main() {
   console.log(`Done. Matt Pocock skills pinned at ${MATT_PIN}.`);
 }
 
+// Older Node leaves import.meta.main undefined: without this line the CLI would exit 0 having done nothing.
+if (import.meta.main === undefined && process.argv[1]?.endsWith(import.meta.url.split("/").pop())) throw new Error(`needs Node 22.18+, this is ${process.version}`);
 if (import.meta.main) main();

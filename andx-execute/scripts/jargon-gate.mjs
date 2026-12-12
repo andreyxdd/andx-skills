@@ -95,4 +95,6 @@ export function main(argv) {
   return hits.length ? 1 : 0;
 }
 
+// Older Node leaves import.meta.main undefined: without this line the CLI would exit 0 having done nothing.
+if (import.meta.main === undefined && process.argv[1]?.endsWith(import.meta.url.split("/").pop())) throw new Error(`needs Node 22.18+, this is ${process.version}`);
 if (import.meta.main) process.exitCode = main(process.argv.slice(2));

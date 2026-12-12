@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Stop hook (Claude/Codex format; Cursor maps decision=block to followup_message; Kimi uses --exit2).
-// Blocks the agent from ending its turn while an andx run ledger written in
-// this conversation is non-terminal. Fail-open on any error.
+// Blocks the agent from ending its turn while an andx run started in this conversation is non-terminal.
+// Started here = the transcript holds the SHIP_ID=<id> line run.mjs start printed; reading another
+// session's ledger shows the id only as JSON ("SHIP_ID": "..."). Fail-open on any error.
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -48,8 +49,7 @@ function decide({ TERMINAL, STALE_MS, ledgers, readLedger, writeLedger }, input)
     // run.mjs wait: the parent is waiting on a background worker, a re-prompt would only burn a turn.
     if (Date.now() < Date.parse(data.waiting_until ?? "")) continue;
     if (Date.now() - fs.statSync(p).mtimeMs > STALE_MS) continue;
-    const base = path.basename(p);
-    if (!log.includes(`.andx-run/${base}`) && !log.includes(`.andx-run\\${base}`)) continue;
+    if (!data.ship_id || !log.includes(`SHIP_ID=${data.ship_id}`)) continue;
     data.continues = continues + 1;
     try {
       writeLedger(p, data);

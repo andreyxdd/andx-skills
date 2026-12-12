@@ -43,6 +43,7 @@ const branch = (id, file, content) => {
   git(dir, "commit", "-q", "-m", id);
   return dir;
 };
+const gate = (slug, cmd = TEST_OK) => spawnSync(process.execPath, [RUN, "gate", slug, "--cmd", cmd, "--repo", repo], { encoding: "utf8" });
 const hold = (id) => {
   ok("join", id);
   return ok("wait", id, ...FAST);
@@ -364,6 +365,10 @@ test("land fast-forwards the primary checkout on target, records the ledger, the
   const wrong = q("land", id, "--worktree", other, "--test", TEST_OK);
   assert.equal(wrong.status, 2);
   assert.match(wrong.stderr, /WORKTREE_DIR/);
+  const ungated = q("land", id, "--worktree", vars.WORKTREE_DIR, "--test", TEST_OK);
+  assert.equal(ungated.status, 10);
+  assert.match(ungated.stderr, /no full gate PASS .*last: none.* gate s /);
+  gate("s");
   const marker = join(repo, ".worktrees", "tested");
   const out = ok("land", id, "--worktree", vars.WORKTREE_DIR, "--test", `node -e "require('fs').writeFileSync('${marker.replace(/\\/g, "/")}', '')"`);
   const sha = git(repo, "rev-parse", "main");
@@ -393,4 +398,29 @@ test("land with a detached primary moves the target ref only, unless the target 
   assert.match(out, new RegExp(`^LANDED feat ${sha}$`, "m"));
   assert.equal(fs.existsSync(join(repo, "f.txt")), false);
   assert.equal(git(repo, "branch", "--show-current"), "");
+});
+
+test("land: after the gate a review record lands untested, a code commit runs --test, a red gate is refused", () => {
+  const vars = Object.fromEntries(spawnSync(process.execPath, [RUN, "start", "--slug", "s", "--mode", "execute", "--repo", repo], { encoding: "utf8" })
+    .stdout.trim().split("\n").map((l) => l.split("=")));
+  const wt = vars.WORKTREE_DIR;
+  git(repo, "worktree", "add", "-q", "-b", vars.EXEC_BRANCH, wt);
+  const commit = (file) => {
+    fs.mkdirSync(dirname(join(wt, file)), { recursive: true });
+    fs.writeFileSync(join(wt, file), file);
+    git(wt, "add", "-A");
+    git(wt, "commit", "-q", "-m", file);
+  };
+  const RED = "node -e \"process.exit(3)\"";
+  const land = () => q("land", vars.SHIP_ID, "--worktree", wt, "--test", RED);
+  commit("f.txt");
+  hold(vars.SHIP_ID);
+  assert.equal(gate("s", RED).status, 6);
+  assert.equal(land().status, 10);
+  assert.equal(gate("s").status, 0);
+  commit("late.txt");
+  assert.equal(land().status, 8);
+  git(wt, "reset", "-q", "--hard", "HEAD~1");
+  commit(".cursor/reviews/s.json");
+  assert.equal(land().status, 0);
 });

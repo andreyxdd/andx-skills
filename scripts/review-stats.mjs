@@ -41,6 +41,8 @@ const files = (p) => fs.statSync(p).isDirectory()
   ? fs.readdirSync(p).filter((e) => e.endsWith(".json")).sort().map((e) => path.join(p, e))
   : [p];
 
+// Older Node leaves import.meta.main undefined: without this line the CLI would exit 0 having done nothing.
+if (import.meta.main === undefined && process.argv[1]?.endsWith(import.meta.url.split("/").pop())) throw new Error(`needs Node 22.18+, this is ${process.version}`);
 if (import.meta.main) {
   const inputs = process.argv.slice(2);
   if (!inputs.length || inputs.includes("--help")) {

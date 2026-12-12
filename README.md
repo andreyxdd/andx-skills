@@ -1,6 +1,6 @@
 # andx-skills
 
-Canonical **andx** agent skills for any coding-agent harness. Full support (skills, agents, hooks): Cursor, Claude Code, Codex, Kimi Code. Skills only, with workers and reviewers run through `spawn.mjs`: Pi, Gemini CLI, OpenCode, Copilot, Droid, Qwen, Amp, Windsurf, Cline, Goose. Skills name capabilities ("spawn", "long wait", "ask user"); [andx-orchestration/HARNESS.md](./andx-orchestration/HARNESS.md) maps them to each harness's tools.
+Canonical **andx** agent skills for any coding-agent harness. Full support (skills, agents, hooks): Cursor, Claude Code, Codex, Kimi Code. Grok Build runs on Cursor's tools and reads the same skill folders, so it follows the Cursor column; whether it runs Cursor's hooks is unverified. Skills only, with workers and reviewers run through `spawn.mjs`: Pi, Gemini CLI, OpenCode, Copilot, Droid, Qwen, Amp, Windsurf, Cline, Goose. Skills name capabilities ("spawn", "long wait", "ask user"); [andx-orchestration/HARNESS.md](./andx-orchestration/HARNESS.md) maps them to each harness's tools.
 
 ## Skills
 
@@ -28,7 +28,7 @@ Canonical **andx** agent skills for any coding-agent harness. Full support (skil
 | File | Owns |
 |------|------|
 | `andx-orchestration/SKILL.md` | Worktree, spawn checklist, handoff, landing, cleanup |
-| `andx-orchestration/scripts/` | `run.mjs` (run ledger, `dirs`), `worktree.mjs` (create/remove/sweep), `ship-queue.mjs` (queue + landing), `spawn.mjs` (headless agent runs); rules in each `--help` |
+| `andx-orchestration/scripts/` | `run.mjs` (run ledger, full gate, `dirs`), `worktree.mjs` (create/remove/sweep), `ship-queue.mjs` (queue + landing), `spawn.mjs` (headless agent runs); rules in each `--help` |
 | `andx-orchestration/HARNESS.md` | Capability → tool mapping per harness |
 | `andx-orchestration/SKILL-MAP.md` | Companion + reviewer routing |
 | `andx-plan/PLAN-FORMAT.md`, `PARSE.md` | Plan templates; frontmatter + parse rules |
@@ -86,6 +86,14 @@ Untested on real Codex / Kimi installs (fake-CLI and temp-home tests only). Unve
 ### Project data
 
 Plans and review records live in the target repo. `node ~/.agents/skills/andx-orchestration/scripts/run.mjs dirs [--ensure]` prints `PLANS_DIR=` and `REVIEWS_DIR=`: the first existing of `.andx/plans`, `.cursor/plans`, `.claude/plans`, `docs/plans`, `plans` (reviews: `.andx/reviews`, `.cursor/reviews`), else the `.andx` one. A repo that already keeps plans somewhere keeps them there. `--ensure` creates both and adds `.andx/plans/` (`.andx/reviews/`) to `.gitignore` when `.cursor/plans/` (`.cursor/reviews/`) is already ignored. Review records stay committable unless reviews were ignored before.
+
+### Parallel runs on one machine
+
+Worktrees separate files, not processes, so runs from different harnesses meet in three places:
+
+- **Full gate:** `run.mjs gate <slug>` runs it in the run's worktree and records command, commit and result; `ship-queue.mjs land` refuses (exit 10) a run without a PASS. Name the repo's gate once with `git config andx.gate "<command>"` and no run can substitute a smaller one. One gate runs at a time per machine; the lock is a bound local port (47653, `git config andx.gatePort`), which the OS frees if the gate dies.
+- **Stop hook:** it re-prompts only the conversation whose transcript holds the run's `SHIP_ID=` line from `run.mjs start`. A forked conversation inherits that line.
+- **Processes:** agents stop only PIDs they started.
 
 ### Worktree backend
 

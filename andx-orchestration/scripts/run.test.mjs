@@ -1,6 +1,6 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
@@ -296,4 +296,61 @@ test("watch: STALE when the worktree is idle, ENDED on a phase change, GONE with
   ok("phase", "w", "B");
   fs.rmSync(v.WORKTREE_DIR, { recursive: true, force: true });
   assert.match(ok("watch", "w", "--poll-ms", "100"), /GONE w/);
+});
+
+// A committed run worktree for slug "g", as worktree.mjs create leaves it.
+const gateRun = () => {
+  for (const [k, v] of [["user.name", "t"], ["user.email", "t@t"], ["commit.gpgsign", "false"], ["andx.gatePort", String(20000 + (process.pid % 20000))]]) git("config", k, v);
+  git("commit", "-q", "--allow-empty", "-m", "base");
+  const v = vars(ok("start", "--slug", "g", "--mode", "execute"));
+  git("worktree", "add", "-q", "-b", v.EXEC_BRANCH, v.WORKTREE_DIR);
+  return v;
+};
+
+test("gate: records PASS with the sha and keeps the output in a log", () => {
+  const v = gateRun();
+  assert.match(ok("gate", "g", "--cmd", "node -p 6*7"), /^42\nGATE g PASS exit=0 sha=[0-9a-f]{12} log=/m);
+  const { gate } = ledger("g");
+  assert.deepEqual([gate.status, gate.exit, gate.cmd], ["PASS", 0, "node -p 6*7"]);
+  assert.equal(gate.sha, spawnSync("git", ["rev-parse", "HEAD"], { cwd: v.WORKTREE_DIR, encoding: "utf8" }).stdout.trim());
+  assert.equal(fs.readFileSync(gate.log, "utf8").trim(), "42");
+});
+
+test("gate: a red command, a dirty worktree and a commit made during the run never pass", () => {
+  const v = gateRun();
+  const red = run(["gate", "g", "--cmd", "node -e \"process.exit(3)\""]);
+  assert.equal(red.status, 6);
+  assert.match(red.stdout, /GATE g FAIL exit=3/);
+  assert.equal(run(["gate", "g", "--cmd", "git commit -q --allow-empty -m moved"]).status, 6);
+  assert.equal(ledger("g").gate.status, "FAIL");
+  fs.writeFileSync(join(v.WORKTREE_DIR, "new.txt"), "x");
+  const dirty = run(["gate", "g", "--cmd", "node -e 0"]);
+  assert.equal(dirty.status, 2);
+  assert.match(dirty.stderr, /new\.txt/);
+});
+
+test("gate: git config andx.gate is the gate, another --cmd is refused", () => {
+  gateRun();
+  assert.equal(run(["gate", "g"]).status, 2);
+  git("config", "andx.gate", "node -p 1");
+  assert.equal(run(["gate", "g", "--cmd", "node -e 0"]).status, 2);
+  ok("gate", "g");
+  assert.equal(ledger("g").gate.cmd, "node -p 1");
+});
+
+test("gate: a second gate on the machine waits for the first", async () => {
+  gateRun();
+  const start = (cmd) => {
+    const c = spawn(process.execPath, [SCRIPT, "gate", "g", "--cmd", cmd, "--repo", repo]);
+    c.out = "";
+    c.stdout.on("data", (d) => (c.out += d));
+    c.done = new Promise((res) => c.on("close", res));
+    return c;
+  };
+  const started = join(repo, "started").replace(/\\/g, "/"), ended = join(repo, "ended").replace(/\\/g, "/");
+  const a = start(`node -e "const f=require('fs');f.writeFileSync('${started}','');setTimeout(()=>f.writeFileSync('${ended}',''),1500)"`);
+  while (!fs.existsSync(started)) await new Promise((r) => setTimeout(r, 20));
+  const b = start(`node -e "process.exit(require('fs').existsSync('${ended}')?0:1)"`);
+  assert.deepEqual([await a.done, await b.done], [0, 0], a.out + b.out);
+  assert.match(b.out, /^WAITING g/);
 });

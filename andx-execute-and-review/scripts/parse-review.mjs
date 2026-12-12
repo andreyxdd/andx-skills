@@ -134,6 +134,8 @@ export function parse(text, reviewer) {
   return UNPARSED;
 }
 
+// Older Node leaves import.meta.main undefined: without this line the CLI would exit 0 having done nothing.
+if (import.meta.main === undefined && process.argv[1]?.endsWith(import.meta.url.split("/").pop())) throw new Error(`needs Node 22.18+, this is ${process.version}`);
 if (import.meta.main) {
   const [reviewer = "reviewer", file] = process.argv.slice(2);
   console.log(JSON.stringify(parse(fs.readFileSync(file ?? 0, "utf8"), reviewer), null, 2));
