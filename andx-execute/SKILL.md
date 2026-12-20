@@ -15,7 +15,7 @@ Vague acceptance in a plan → `/andx-plan`. No plan → the prompt is the spec 
 
 Handoff **pass**; full gate green; landed; post-merge check; cleanup quoted; lock released (`--deploy`: by andx-deploy); `run.mjs end --terminal DONE` (`--deploy`: `--deployed PASS`).
 
-**Umbrella** (`multi_repo: true`): check each child is ready, its repo clean (bar `dirs --ensure`'s line). Run independent repos together, switching root (HARNESS); each ships once its own verification passes. Deploy via its CI (`build:image`, then a plan-named stand's deploy job); never hand-edit gitops pins. Stop at a failure.
+**Umbrella** (`multi_repo: true`): check each child is ready, its repo clean (bar `dirs --ensure`'s line). One parent in the repos' common folder (the Stop hook finds ledgers ≤3 levels down) runs each wave of `child_depends` in one spawn message, `--repo` on every script call, ≤4 repos and ≤1 simulator worker at once, no root switching; each ships once its own verification passes; a failure stops only its dependents. Deploy via its CI (`build:image`, then a plan-named stand's deploy job); never hand-edit gitops pins.
 
 ## Preflight (read-only)
 

@@ -27,6 +27,7 @@ Read by `/andx-execute`, `/andx-schedule`, and `/andx-plan`. Templates: [PLAN-FO
 | `execution_location` | no | `any` \| `local` (no cloud agents) |
 | `multi_repo` | umbrella | `true`: no steps |
 | `child_plans` | umbrella | Ordered absolute plan paths, one repo each |
+| `child_depends` | umbrella | `{<child repo>: [<child repo>…]}`; children with no path between them run in one wave; absent = serial in `child_plans` order |
 
 ## Step block fields
 

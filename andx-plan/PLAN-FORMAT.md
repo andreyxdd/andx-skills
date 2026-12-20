@@ -59,7 +59,7 @@ verification: pnpm --filter web test src/pages/foo.test.tsx
     Reply go → run default on this plan.
 ```
 
-**Multi-repo umbrella:** frontmatter adds `multi_repo`, `child_plans` ([PARSE.md](./PARSE.md)); body is a completion contract plus `## Next`, no steps.
+**Multi-repo umbrella:** default when a ticket touches ≥2 repos; frontmatter adds `multi_repo`, `child_plans`, `child_depends` ([PARSE.md](./PARSE.md)): a pinned library its consumers need released first is a dependency; an additive API whose client is coded against the agreed shape is not (land and deploy the server first); a non-additive change splits the ticket. Body is a completion contract plus `## Next`, no steps.
 
 Outside the plan file: mark exactly one `(default)` per andx-plan session-end rules; chat reply must end with the same Next block. The `Fresh chat` line names the `(default)` skill and the absolute plan path (Claude Code: run it after `/clear`); `go` is the same-thread fallback that keeps the grill context.
 
